@@ -1,0 +1,23 @@
+variables:
+  APPLICATION_NAME: apollov2-identity
+  APP_NAME: "-apollov2-identity"
+  SERVICE_NAME: "Apollo-Identity.Grpc"
+  SERVICE_IMAGE: "identity"
+  PORT: 80
+  MST_HELM_VERSION: "mst-1.0.2"
+  REGISTRY_IMAGE: "${CI_REGISTRY_IMAGE}/${SERVICE_IMAGE}"
+
+stages:
+  - build
+  - deploy-dev
+  - deploy-stage
+  - deploy-prod
+
+
+include:
+  - project: 'innovate-tech/infrasturcture/templates'
+    ref: main
+    file: "backend/build.yaml"
+  - project: 'innovate-tech/infrasturcture/templates'
+    ref: main
+    file: "backend/deploy-hsa.yaml"

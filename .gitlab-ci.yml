@@ -1,0 +1,57 @@
+variables:
+  DOCKER_DRIVER: overlay2
+  FF_USE_FASTZIP: 1
+  FF_SCRIPT_SECTIONS: 1
+  DOCKERFILE_LOCATION: Dockerfile
+
+stages:
+  - static
+
+# api-gateway:
+#   stage: static
+#   only:
+#     variables:
+#       - $CI_COMMIT_REF_PROTECTED == "true"
+#   trigger:
+#     include:
+#       - local: gitlab-ci/api-gateway.yml
+#     forward:
+#       pipeline_variables: true
+#     strategy: depend
+
+api:
+  stage: static
+  only:
+    variables:
+      - $CI_COMMIT_REF_PROTECTED == "true"
+    changes:
+      - Static.API/**/*
+      - Static.Application/**/*
+      - Static.Domain/**/*
+      - Static.Helper/**/*
+      - Static.Infrastructure/**/*
+      - Static.Protos/**/*
+      - Static-Identity.Protos/**/*
+      - .deploy/*-staticv2-api.yaml
+  trigger:
+    include:
+      - local: gitlab-ci/api.yml
+    forward:
+      pipeline_variables: true
+    strategy: depend
+
+identity:
+  stage: static
+  only:
+    variables:
+      - $CI_COMMIT_REF_PROTECTED == "true"
+    changes:
+      - Static-Identity.*/**/*
+      - Static.Protos/**/*
+      - .deploy/*-staticv2-identity.yaml
+  trigger:
+    include:
+      - local: gitlab-ci/identity.yml
+    forward:
+      pipeline_variables: true
+    strategy: depend
