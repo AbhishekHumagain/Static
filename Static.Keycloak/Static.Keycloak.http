@@ -1,0 +1,6 @@
+@Static.Keycloak_HostAddress = http://localhost:5110
+
+GET {{Static.Keycloak_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
