@@ -11,6 +11,7 @@ using Static.DateTimeProvider;
 using Static.EntityFrameworkCore.Repository.Guid;
 using Static.EntityFrameworkCore.UnitOfWork;
 using Static.Helper.Constants;
+using Static.Identity.Extensions;
 using Static.Infrastructure.Common;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
@@ -113,7 +114,8 @@ public static class ConfigureServices
         #region Self Configuration
 
         services.AddAuthService(configuration, isProduction);
-        services.AddKeycloakJwtBearer(configuration);
+        // Keycloak OIDC services (IKeycloakService, IKeycloakAdminService) + JWT Bearer validation
+        services.AddKeycloakIdentity(configuration);
 
         #endregion
 
