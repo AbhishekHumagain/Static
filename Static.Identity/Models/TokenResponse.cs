@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Static.Keycloak.Models;
+namespace Static.Identity.Models;
 
 public sealed record TokenResponse
 {

@@ -22,7 +22,6 @@ public static class SwaggerConfiguration
             options.SwaggerDoc("all", new() { Title = "All Static API", Version = "v1" });
             options.SwaggerDoc("api-end-user", new() { Title = "End-User API", Version = "v1" });
             options.SwaggerDoc("api-bo", new() { Title = "Back-Office API", Version = "v1" });
-            options.SwaggerDoc("api-bo-lite", new() { Title = "Back-Office Lite API", Version = "v1" });
 
             // FILTER ROUTES BASED ON DOCUMENT NAME
             options.DocInclusionPredicate((docName, apiDesc) =>
@@ -32,7 +31,6 @@ public static class SwaggerConfiguration
                     "all" => true,
                     "api-end-user" => apiDesc.RelativePath!.StartsWith("api/"),
                     "api-bo" => apiDesc.RelativePath!.StartsWith("api-bo/"),
-                    "api-bo-lite" => apiDesc.RelativePath!.StartsWith("api-bo-lite/"),
                     _ => false
                 };
             });
@@ -80,7 +78,6 @@ public static class SwaggerConfiguration
 
                 options.SwaggerEndpoint("/openapi/all.json", "All Static API");
                 options.SwaggerEndpoint("/openapi/api-bo.json", "Back-Office API");
-                options.SwaggerEndpoint("/openapi/api-bo-lite.json", "Back-Office Lite API");
                 options.SwaggerEndpoint("/openapi/api-end-user.json", "End-User API");
 
                 options.IndexStream = () => Assembly.GetExecutingAssembly()
@@ -98,7 +95,7 @@ public static class SwaggerConfiguration
                  .WithFavicon("https://cdn.betterttv.net/emote/5590b223b344e2c42a9e28e3/1x.webp")
                  .WithDefaultHttpClient(ScalarTarget.Http, ScalarClient.Http11);
 
-                string[] documents = ["all", "api-end-user", "api-bo", "api-bo-lite"];
+                string[] documents = ["all", "api-end-user", "api-bo"];
                 x.AddDocuments(documents);
             });
         }

@@ -2,24 +2,23 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Static.Keycloak.Models;
-using Static.Keycloak.Options;
+using Static.Identity.Options;
 
-namespace Static.Keycloak.Services;
+namespace Static.Identity.Services;
 
 /// <summary>
-/// Communicates with the Keycloak Admin REST API.
-/// Uses a short-lived admin token obtained via the master realm password grant.
+/// Communicates with the Keycloak Admin REST API using a short-lived master-realm admin token.
 /// </summary>
-public sealed class KeycloakAdminService(
+internal sealed class KeycloakAdminService(
     HttpClient httpClient,
     IOptions<KeycloakOptions> options,
     ILogger<KeycloakAdminService> logger) : IKeycloakAdminService
 {
     private readonly KeycloakOptions _opt = options.Value;
 
-    // ── endpoints ────────────────────────────────────────────────────────────
+    // ── Endpoints ─────────────────────────────────────────────────────────────
 
     private string AdminTokenEndpoint =>
         $"{_opt.BaseUrl}/realms/master/protocol/openid-connect/token";
@@ -30,26 +29,23 @@ public sealed class KeycloakAdminService(
     private string RolesEndpoint =>
         $"{_opt.BaseUrl}/admin/realms/{_opt.Realm}/roles";
 
-    // ── public API ───────────────────────────────────────────────────────────
+    // ── Public API ────────────────────────────────────────────────────────────
 
-    public async Task<string> CreateUserAsync(RegisterUserRequest request, string roleName, CancellationToken ct = default)
+    public async Task<string> CreateUserAsync(
+        string username, string email, string firstName, string lastName,
+        string password, string roleName, CancellationToken ct = default)
     {
         var token = await GetAdminTokenAsync(ct);
 
-        // 1. Create user
-        var userId = await CreateKeycloakUserAsync(token, request, ct);
+        var userId = await CreateKeycloakUserAsync(token, username, email, firstName, lastName, ct);
+        await SetPasswordAsync(token, userId, password, ct);
 
-        // 2. Set password
-        await SetPasswordAsync(token, userId, request.Password, ct);
-
-        // 3. Fetch the role object (id + name) from Keycloak
         var role = await GetRealmRoleAsync(token, roleName, ct);
-
-        // 4. Assign role to the user
         await AssignRoleAsync(token, userId, role, ct);
 
-        logger.LogInformation("Created user '{Username}' with role '{Role}' (id={UserId})",
-            request.Username, roleName, userId);
+        logger.LogInformation(
+            "Created Keycloak user '{Username}' with role '{Role}' (id={UserId})",
+            username, roleName, userId);
 
         return userId;
     }
@@ -57,12 +53,12 @@ public sealed class KeycloakAdminService(
     public async Task<IReadOnlyList<Dictionary<string, object>>> GetUsersAsync(CancellationToken ct = default)
     {
         var token = await GetAdminTokenAsync(ct);
-        using var req = AuthorizedGet(UsersEndpoint, token);
+        using var req = BuildGet(UsersEndpoint, token);
         var res = await httpClient.SendAsync(req, ct);
         res.EnsureSuccessStatusCode();
+
         var json = await res.Content.ReadAsStringAsync(ct);
-        return JsonSerializer.Deserialize<List<Dictionary<string, object>>>(json)
-               ?? [];
+        return JsonSerializer.Deserialize<List<Dictionary<string, object>>>(json) ?? [];
     }
 
     public async Task DeleteUserAsync(string userId, CancellationToken ct = default)
@@ -74,16 +70,16 @@ public sealed class KeycloakAdminService(
         res.EnsureSuccessStatusCode();
     }
 
-    // ── helpers ──────────────────────────────────────────────────────────────
+    // ── Private helpers ───────────────────────────────────────────────────────
 
     private async Task<string> GetAdminTokenAsync(CancellationToken ct)
     {
         var form = new Dictionary<string, string>
         {
             ["grant_type"] = "password",
-            ["client_id"] = "admin-cli",
-            ["username"] = _opt.AdminUsername,
-            ["password"] = _opt.AdminPassword
+            ["client_id"]  = "admin-cli",
+            ["username"]   = _opt.AdminUsername,
+            ["password"]   = _opt.AdminPassword
         };
 
         var res = await httpClient.PostAsync(AdminTokenEndpoint, new FormUrlEncodedContent(form), ct);
@@ -94,31 +90,35 @@ public sealed class KeycloakAdminService(
                ?? throw new InvalidOperationException("Could not obtain admin token from Keycloak.");
     }
 
-    private async Task<string> CreateKeycloakUserAsync(string token, RegisterUserRequest req, CancellationToken ct)
+    private async Task<string> CreateKeycloakUserAsync(
+        string token, string username, string email,
+        string firstName, string lastName, CancellationToken ct)
     {
         var payload = new
         {
-            username = req.Username,
-            email = req.Email,
-            firstName = req.FirstName,
-            lastName = req.LastName,
+            username,
+            email,
+            firstName,
+            lastName,
             enabled = true
         };
 
         using var request = new HttpRequestMessage(HttpMethod.Post, UsersEndpoint);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+        request.Content = new StringContent(
+            JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
 
         var res = await httpClient.SendAsync(request, ct);
 
         if (res.StatusCode == HttpStatusCode.Conflict)
-            throw new InvalidOperationException($"User '{req.Username}' already exists.");
+            throw new InvalidOperationException($"User '{username}' already exists in Keycloak.");
 
         res.EnsureSuccessStatusCode();
 
-        // Keycloak returns the user id in the Location header
+        // Keycloak returns the new user id in the Location header
         var location = res.Headers.Location?.ToString()
-                       ?? throw new InvalidOperationException("Keycloak did not return a Location header after user creation.");
+                       ?? throw new InvalidOperationException(
+                           "Keycloak did not return a Location header after user creation.");
 
         return location.Split('/').Last();
     }
@@ -130,7 +130,8 @@ public sealed class KeycloakAdminService(
 
         using var request = new HttpRequestMessage(HttpMethod.Put, url);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+        request.Content = new StringContent(
+            JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
 
         var res = await httpClient.SendAsync(request, ct);
         res.EnsureSuccessStatusCode();
@@ -138,12 +139,12 @@ public sealed class KeycloakAdminService(
 
     private async Task<JsonElement> GetRealmRoleAsync(string token, string roleName, CancellationToken ct)
     {
-        using var req = AuthorizedGet($"{RolesEndpoint}/{roleName}", token);
+        using var req = BuildGet($"{RolesEndpoint}/{roleName}", token);
         var res = await httpClient.SendAsync(req, ct);
 
         if (res.StatusCode == HttpStatusCode.NotFound)
             throw new InvalidOperationException(
-                $"Realm role '{roleName}' does not exist in Keycloak. Create it in the Admin UI first.");
+                $"Realm role '{roleName}' does not exist. Create it in the Keycloak Admin UI first.");
 
         res.EnsureSuccessStatusCode();
         return JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct)).RootElement;
@@ -152,17 +153,17 @@ public sealed class KeycloakAdminService(
     private async Task AssignRoleAsync(string token, string userId, JsonElement role, CancellationToken ct)
     {
         var url = $"{UsersEndpoint}/{userId}/role-mappings/realm";
-        var payload = JsonSerializer.Serialize(new[] { role });
 
         using var request = new HttpRequestMessage(HttpMethod.Post, url);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
+        request.Content = new StringContent(
+            JsonSerializer.Serialize(new[] { role }), Encoding.UTF8, "application/json");
 
         var res = await httpClient.SendAsync(request, ct);
         res.EnsureSuccessStatusCode();
     }
 
-    private static HttpRequestMessage AuthorizedGet(string url, string token)
+    private static HttpRequestMessage BuildGet(string url, string token)
     {
         var req = new HttpRequestMessage(HttpMethod.Get, url);
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);

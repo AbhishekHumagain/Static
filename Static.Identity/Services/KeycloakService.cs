@@ -1,34 +1,39 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
-using Static.Keycloak.Models;
-using Static.Keycloak.Options;
+using Static.Identity.Models;
+using Static.Identity.Options;
 
-namespace Static.Keycloak.Services;
+namespace Static.Identity.Services;
 
-public sealed class KeycloakService(HttpClient httpClient, IOptions<KeycloakOptions> options) : IKeycloakService
+/// <summary>
+/// Communicates with Keycloak's OpenID Connect endpoints for token operations.
+/// </summary>
+internal sealed class KeycloakService(
+    HttpClient httpClient,
+    IOptions<KeycloakOptions> options) : IKeycloakService
 {
-    private readonly KeycloakOptions _options = options.Value;
+    private readonly KeycloakOptions _opt = options.Value;
 
     private string TokenEndpoint =>
-        $"{_options.BaseUrl}/realms/{_options.Realm}/protocol/openid-connect/token";
+        $"{_opt.BaseUrl}/realms/{_opt.Realm}/protocol/openid-connect/token";
 
     private string LogoutEndpoint =>
-        $"{_options.BaseUrl}/realms/{_options.Realm}/protocol/openid-connect/logout";
+        $"{_opt.BaseUrl}/realms/{_opt.Realm}/protocol/openid-connect/logout";
 
     private string UserInfoEndpoint =>
-        $"{_options.BaseUrl}/realms/{_options.Realm}/protocol/openid-connect/userinfo";
+        $"{_opt.BaseUrl}/realms/{_opt.Realm}/protocol/openid-connect/userinfo";
 
     public async Task<TokenResponse> LoginAsync(string username, string password, CancellationToken ct = default)
     {
         var form = new Dictionary<string, string>
         {
-            ["grant_type"] = "password",
-            ["client_id"] = _options.ClientId,
-            ["client_secret"] = _options.ClientSecret,
-            ["username"] = username,
-            ["password"] = password,
-            ["scope"] = "openid profile email"
+            ["grant_type"]    = "password",
+            ["client_id"]     = _opt.ClientId,
+            ["client_secret"] = _opt.ClientSecret,
+            ["username"]      = username,
+            ["password"]      = password,
+            ["scope"]         = "openid profile email"
         };
 
         var response = await httpClient.PostAsync(TokenEndpoint, new FormUrlEncodedContent(form), ct);
@@ -42,8 +47,8 @@ public sealed class KeycloakService(HttpClient httpClient, IOptions<KeycloakOpti
     {
         var form = new Dictionary<string, string>
         {
-            ["client_id"] = _options.ClientId,
-            ["client_secret"] = _options.ClientSecret,
+            ["client_id"]     = _opt.ClientId,
+            ["client_secret"] = _opt.ClientSecret,
             ["refresh_token"] = refreshToken
         };
 
@@ -55,9 +60,9 @@ public sealed class KeycloakService(HttpClient httpClient, IOptions<KeycloakOpti
     {
         var form = new Dictionary<string, string>
         {
-            ["grant_type"] = "refresh_token",
-            ["client_id"] = _options.ClientId,
-            ["client_secret"] = _options.ClientSecret,
+            ["grant_type"]    = "refresh_token",
+            ["client_id"]     = _opt.ClientId,
+            ["client_secret"] = _opt.ClientSecret,
             ["refresh_token"] = refreshToken
         };
 
