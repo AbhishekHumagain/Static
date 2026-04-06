@@ -75,6 +75,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Static.QueryUtils", "Static
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{FF2E7256-5220-4123-B1BA-5E256DA5FE0F}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Static.Keycloak", "Static.Keycloak\Static.Keycloak.csproj", "{6E1C18CB-5690-4F8C-BD14-7F8321B2DCE8}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -141,6 +143,10 @@ Global
 		{3EADB69C-6648-428B-A6A2-375A61021815}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{3EADB69C-6648-428B-A6A2-375A61021815}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{3EADB69C-6648-428B-A6A2-375A61021815}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6E1C18CB-5690-4F8C-BD14-7F8321B2DCE8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6E1C18CB-5690-4F8C-BD14-7F8321B2DCE8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6E1C18CB-5690-4F8C-BD14-7F8321B2DCE8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6E1C18CB-5690-4F8C-BD14-7F8321B2DCE8}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -178,6 +184,7 @@ Global
 		{24227F14-2B9B-4FE1-ABBA-59E6E5B72543} = {F95C4EEA-EF09-4F8F-B915-4043548BBEED}
 		{3EADB69C-6648-428B-A6A2-375A61021815} = {24227F14-2B9B-4FE1-ABBA-59E6E5B72543}
 		{FF2E7256-5220-4123-B1BA-5E256DA5FE0F} = {DDD21A7E-5282-4F26-9E65-8B5453A86CB2}
+		{6E1C18CB-5690-4F8C-BD14-7F8321B2DCE8} = {FF2E7256-5220-4123-B1BA-5E256DA5FE0F}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {150CB74A-382B-412B-B6B8-8A0747020256}

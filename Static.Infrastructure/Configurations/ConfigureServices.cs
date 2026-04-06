@@ -113,6 +113,7 @@ public static class ConfigureServices
         #region Self Configuration
 
         services.AddAuthService(configuration, isProduction);
+        services.AddKeycloakJwtBearer(configuration);
 
         #endregion
 

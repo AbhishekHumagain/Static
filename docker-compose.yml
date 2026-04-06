@@ -1,0 +1,183 @@
+services:
+
+  # ════════════════════════════════════════════════════════════
+  # 1. Keycloak Postgres
+  # ════════════════════════════════════════════════════════════
+  keycloak-db:
+    image: postgres:17-alpine
+    container_name: keycloak-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: keycloak
+    volumes:
+      - keycloak_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ════════════════════════════════════════════════════════════
+  # 2. Keycloak identity provider
+  #    Admin UI  →  http://localhost:8080   (admin / admin)
+  # ════════════════════════════════════════════════════════════
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.2
+    container_name: keycloak
+    restart: unless-stopped
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    command: start-dev
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_PORT: "8080"
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "/usr/bin/bash", "-c",
+             "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /realms/master HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && cat <&3 | grep -q '200 OK'"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+
+  # ════════════════════════════════════════════════════════════
+  # 3. Static.Keycloak — identity management service
+  #    Swagger  →  http://localhost:5100/swagger
+  #
+  #    Endpoints:
+  #      POST /auth/login               — get tokens
+  #      POST /auth/logout              — revoke session
+  #      POST /auth/refresh             — refresh tokens
+  #      GET  /auth/userinfo            — current user info
+  #      POST /users/students           — register student
+  #      POST /users/teachers           — register teacher
+  #      GET  /users                    — list all users
+  #      DELETE /users/{id}             — delete user
+  # ════════════════════════════════════════════════════════════
+  static-keycloak:
+    build:
+      context: .
+      dockerfile: Static.Keycloak/Dockerfile
+    container_name: static-keycloak
+    restart: unless-stopped
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Keycloak__BaseUrl: http://keycloak:8080
+      Keycloak__Realm: static
+      Keycloak__ClientId: static-client
+      Keycloak__ClientSecret: ${KEYCLOAK_CLIENT_SECRET:-change-me}
+      Keycloak__AdminUsername: admin
+      Keycloak__AdminPassword: admin
+    ports:
+      - "5100:8080"
+
+  # ════════════════════════════════════════════════════════════
+  # 4. Static.API Postgres
+  # ════════════════════════════════════════════════════════════
+  static-api-db:
+    image: postgres:17-alpine
+    container_name: static-api-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: static
+      POSTGRES_USER: static
+      POSTGRES_PASSWORD: static
+    volumes:
+      - static_api_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U static -d static"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ════════════════════════════════════════════════════════════
+  # 5. Static.API — core business logic
+  #    Swagger  →  http://localhost:5200/swagger
+  #
+  #    Protected endpoints (Bearer token from Keycloak):
+  #      GET  /api/students             — Teacher / SchoolLeader / SuperAdmin
+  #      GET  /api/students/{id}        — Teacher / SchoolLeader / SuperAdmin / Student
+  #      POST /api/students             — SchoolLeader / SuperAdmin
+  #      PUT  /api/students/{id}        — SchoolLeader / SuperAdmin
+  #      DELETE /api/students/{id}      — SuperAdmin
+  #      GET  /api/students/me          — Student (self)
+  #
+  #      GET  /api/teachers             — SchoolLeader / SuperAdmin
+  #      GET  /api/teachers/{id}        — Teacher / SchoolLeader / SuperAdmin
+  #      POST /api/teachers             — SchoolLeader / SuperAdmin
+  #      PUT  /api/teachers/{id}        — SchoolLeader / SuperAdmin
+  #      DELETE /api/teachers/{id}      — SuperAdmin
+  #      GET  /api/teachers/me          — Teacher (self)
+  # ════════════════════════════════════════════════════════════
+  static-api:
+    build:
+      context: .
+      dockerfile: Static.API/Dockerfile
+    container_name: static-api
+    restart: unless-stopped
+    depends_on:
+      static-api-db:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      # Database
+      ConnectionStrings__DefaultConnection: >
+        User ID=static;Password=static;Host=static-api-db;Port=5432;
+        Database=static;Pooling=true;MinPoolSize=1;MaxPoolSize=20;Timeout=30
+      # Keycloak JWT validation
+      Keycloak__BaseUrl: http://keycloak:8080
+      Keycloak__Realm: static
+      Keycloak__ClientId: static-client
+      # Legacy JWT (kept to satisfy ArgumentNullException guard — not used for auth)
+      Authentication__JwtBearer__SecurityKey: "static-legacy-key-not-used-32chars!!"
+      Authentication__JwtBearer__Issuer: "Static-Identity"
+      Authentication__JwtBearer__Audience: "Static-Identity"
+      # Encryption (required by startup guards)
+      Encryption__TokenPassPhrase: "dev-token-passphrase-32chars!!!!"
+      Encryption__PassPhrase: "dev-passphrase-32characters!!!!"
+      Encryption__Salt: "saltval1"
+      Encryption__InitVector: "initvector123456"
+      Encryption__KeySize: "256"
+      # Placeholders for services not needed in dev
+      GRPC__IvyToken: "dev"
+      GRPC__NotificationToken: "dev"
+      Testpaper__CallbackToken: "dev"
+      CloudFlare__BaseUrl: "http://localhost"
+      CloudFlare__Token: "dev"
+      EventingSystem__BaseUrl: "http://localhost"
+      EventingSystem__Token: "dev"
+      Reporting__BaseUrl: "http://localhost"
+      Reporting__Token: "dev"
+      AWS__AccessKey: "dev"
+      AWS__SecretKey: "dev"
+      AWS__AssetsS3BucketName: "dev-bucket"
+      HangfireSettings__Username: "dev"
+      HangfireSettings__Password: "dev"
+      App__ServerRootAddress: "http://localhost:5200/"
+      App__CorsOrigins: "http://localhost:3000"
+      # Override the Kestrel HTTPS config from appsettings.json — HTTP only in Docker
+      Kestrel__Endpoints__http__Url: "http://0.0.0.0:8080"
+      Kestrel__Endpoints__Grpc__Url: "http://0.0.0.0:8082"
+      Kestrel__Endpoints__Grpc__Protocols: "Http2"
+    ports:
+      - "5200:8080"
+
+volumes:
+  keycloak_db_data:
+  static_api_db_data:
