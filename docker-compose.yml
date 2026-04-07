@@ -20,16 +20,9 @@ services:
       retries: 5
 
   # ════════════════════════════════════════════════════════════
-  # 2. Keycloak identity provider
-  #    Admin UI  →  http://localhost:8080   (admin / admin)
+  # 2. Keycloak — reads KEYCLOAK_CLIENT_SECRET / GOOGLE_* from .env
+  #    Admin UI  →  http://localhost:8080  (admin / admin)
   #    Realm     →  http://localhost:8080/realms/static
-  #
-  #    Realm "static" is auto-imported from keycloak/realm-static.json
-  #    on first boot (Keycloak skips the import if the realm already exists).
-  #
-  #    Google OAuth — set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env.
-  #    Redirect URI to register in Google Cloud Console:
-  #      http://localhost:8080/realms/static/broker/google/endpoint
   # ════════════════════════════════════════════════════════════
   keycloak:
     image: quay.io/keycloak/keycloak:26.2
@@ -39,6 +32,7 @@ services:
       keycloak-db:
         condition: service_healthy
     command: start-dev --import-realm
+    env_file: .env
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
@@ -49,12 +43,6 @@ services:
       KC_HTTP_ENABLED: "true"
       KC_HOSTNAME_STRICT: "false"
       KC_HTTP_PORT: "8080"
-      # Client secret injected into realm JSON via ${env.KEYCLOAK_CLIENT_SECRET}
-      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-static-client-secret}
-      # Google OAuth — obtain from https://console.cloud.google.com/
-      # Authorized redirect URI: http://localhost:8080/realms/static/broker/google/endpoint
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-CONFIGURE_ME}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-CONFIGURE_ME}
     volumes:
       - ./keycloak/realm-static.json:/opt/keycloak/data/import/realm-static.json:ro
     ports:
@@ -87,29 +75,13 @@ services:
       retries: 5
 
   # ════════════════════════════════════════════════════════════
-  # 4. Static.API — core business logic
+  # 4. Static.API — all config comes from .env
   #    Swagger  →  http://localhost:5200/swagger
-  #
-  #    Auth endpoints (Keycloak tokens):
-  #      POST /api/auth/login              — username + password
-  #      POST /api/auth/logout             — invalidate session
-  #      POST /api/auth/refresh            — refresh access token
-  #      GET  /api/auth/userinfo           — current user claims
-  #      GET  /api/auth/google?redirect_uri=...   — Google OAuth URL
-  #      POST /api/auth/google/callback    — exchange OAuth code for tokens
-  #
-  #    User registration (creates user in Keycloak):
-  #      POST /api/users/students          — register student
-  #      POST /api/users/teachers          — register teacher
-  #
-  #    Back-office (SuperAdmin only):
-  #      GET    /api-bo/users              — list all users
-  #      DELETE /api-bo/users/{id}         — delete user
   # ════════════════════════════════════════════════════════════
   static-api:
     build:
       context: .
-      dockerfile: Static.API/Dockerfile
+      dockerfile: Dockerfile
     container_name: static-api
     restart: unless-stopped
     depends_on:
@@ -117,49 +89,7 @@ services:
         condition: service_healthy
       keycloak:
         condition: service_healthy
-    environment:
-      ASPNETCORE_ENVIRONMENT: Development
-      # Database
-      ConnectionStrings__DefaultConnection: >
-        User ID=static;Password=static;Host=static-api-db;Port=5432;
-        Database=static;Pooling=true;MinPoolSize=1;MaxPoolSize=20;Timeout=30
-      # Keycloak JWT validation + admin + client
-      Keycloak__BaseUrl: http://keycloak:8080
-      Keycloak__Realm: static
-      Keycloak__ClientId: static-client
-      Keycloak__ClientSecret: ${KEYCLOAK_CLIENT_SECRET:-static-client-secret}
-      Keycloak__AdminUsername: admin
-      Keycloak__AdminPassword: admin
-      # Legacy JWT (satisfies ArgumentNullException guard — not used for auth)
-      Authentication__JwtBearer__SecurityKey: "static-legacy-key-not-used-32chars!!"
-      Authentication__JwtBearer__Issuer: "Static-Identity"
-      Authentication__JwtBearer__Audience: "Static-Identity"
-      # Encryption
-      Encryption__TokenPassPhrase: "dev-token-passphrase-32chars!!!!"
-      Encryption__PassPhrase: "dev-passphrase-32characters!!!!"
-      Encryption__Salt: "saltval1"
-      Encryption__InitVector: "initvector123456"
-      Encryption__KeySize: "256"
-      # Placeholders for services not needed in dev
-      GRPC__IvyToken: "dev"
-      GRPC__NotificationToken: "dev"
-      Testpaper__CallbackToken: "dev"
-      CloudFlare__BaseUrl: "http://localhost"
-      CloudFlare__Token: "dev"
-      EventingSystem__BaseUrl: "http://localhost"
-      EventingSystem__Token: "dev"
-      Reporting__BaseUrl: "http://localhost"
-      Reporting__Token: "dev"
-      AWS__AccessKey: "dev"
-      AWS__SecretKey: "dev"
-      AWS__AssetsS3BucketName: "dev-bucket"
-      HangfireSettings__Username: "dev"
-      HangfireSettings__Password: "dev"
-      App__ServerRootAddress: "http://localhost:5200/"
-      App__CorsOrigins: "http://localhost:3000"
-      Kestrel__Endpoints__http__Url: "http://0.0.0.0:8080"
-      Kestrel__Endpoints__Grpc__Url: "http://0.0.0.0:8082"
-      Kestrel__Endpoints__Grpc__Protocols: "Http2"
+    env_file: .env
     ports:
       - "5200:8080"
 
