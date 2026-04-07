@@ -1,0 +1,168 @@
+services:
+
+  # ════════════════════════════════════════════════════════════
+  # 1. Keycloak Postgres
+  # ════════════════════════════════════════════════════════════
+  keycloak-db:
+    image: postgres:17-alpine
+    container_name: keycloak-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: keycloak
+    volumes:
+      - keycloak_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ════════════════════════════════════════════════════════════
+  # 2. Keycloak identity provider
+  #    Admin UI  →  http://localhost:8080   (admin / admin)
+  #    Realm     →  http://localhost:8080/realms/static
+  #
+  #    Realm "static" is auto-imported from keycloak/realm-static.json
+  #    on first boot (Keycloak skips the import if the realm already exists).
+  #
+  #    Google OAuth — set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env.
+  #    Redirect URI to register in Google Cloud Console:
+  #      http://localhost:8080/realms/static/broker/google/endpoint
+  # ════════════════════════════════════════════════════════════
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.2
+    container_name: keycloak
+    restart: unless-stopped
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_PORT: "8080"
+      # Client secret injected into realm JSON via ${env.KEYCLOAK_CLIENT_SECRET}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-static-client-secret}
+      # Google OAuth — obtain from https://console.cloud.google.com/
+      # Authorized redirect URI: http://localhost:8080/realms/static/broker/google/endpoint
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-CONFIGURE_ME}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-CONFIGURE_ME}
+    volumes:
+      - ./keycloak/realm-static.json:/opt/keycloak/data/import/realm-static.json:ro
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "/usr/bin/bash", "-c",
+             "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /realms/master HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && cat <&3 | grep -q '200 OK'"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+
+  # ════════════════════════════════════════════════════════════
+  # 3. Static.API Postgres
+  # ════════════════════════════════════════════════════════════
+  static-api-db:
+    image: postgres:17-alpine
+    container_name: static-api-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: static
+      POSTGRES_USER: static
+      POSTGRES_PASSWORD: static
+    volumes:
+      - static_api_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U static -d static"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ════════════════════════════════════════════════════════════
+  # 4. Static.API — core business logic
+  #    Swagger  →  http://localhost:5200/swagger
+  #
+  #    Auth endpoints (Keycloak tokens):
+  #      POST /api/auth/login              — username + password
+  #      POST /api/auth/logout             — invalidate session
+  #      POST /api/auth/refresh            — refresh access token
+  #      GET  /api/auth/userinfo           — current user claims
+  #      GET  /api/auth/google?redirect_uri=...   — Google OAuth URL
+  #      POST /api/auth/google/callback    — exchange OAuth code for tokens
+  #
+  #    User registration (creates user in Keycloak):
+  #      POST /api/users/students          — register student
+  #      POST /api/users/teachers          — register teacher
+  #
+  #    Back-office (SuperAdmin only):
+  #      GET    /api-bo/users              — list all users
+  #      DELETE /api-bo/users/{id}         — delete user
+  # ════════════════════════════════════════════════════════════
+  static-api:
+    build:
+      context: .
+      dockerfile: Static.API/Dockerfile
+    container_name: static-api
+    restart: unless-stopped
+    depends_on:
+      static-api-db:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      # Database
+      ConnectionStrings__DefaultConnection: >
+        User ID=static;Password=static;Host=static-api-db;Port=5432;
+        Database=static;Pooling=true;MinPoolSize=1;MaxPoolSize=20;Timeout=30
+      # Keycloak JWT validation + admin + client
+      Keycloak__BaseUrl: http://keycloak:8080
+      Keycloak__Realm: static
+      Keycloak__ClientId: static-client
+      Keycloak__ClientSecret: ${KEYCLOAK_CLIENT_SECRET:-static-client-secret}
+      Keycloak__AdminUsername: admin
+      Keycloak__AdminPassword: admin
+      # Legacy JWT (satisfies ArgumentNullException guard — not used for auth)
+      Authentication__JwtBearer__SecurityKey: "static-legacy-key-not-used-32chars!!"
+      Authentication__JwtBearer__Issuer: "Static-Identity"
+      Authentication__JwtBearer__Audience: "Static-Identity"
+      # Encryption
+      Encryption__TokenPassPhrase: "dev-token-passphrase-32chars!!!!"
+      Encryption__PassPhrase: "dev-passphrase-32characters!!!!"
+      Encryption__Salt: "saltval1"
+      Encryption__InitVector: "initvector123456"
+      Encryption__KeySize: "256"
+      # Placeholders for services not needed in dev
+      GRPC__IvyToken: "dev"
+      GRPC__NotificationToken: "dev"
+      Testpaper__CallbackToken: "dev"
+      CloudFlare__BaseUrl: "http://localhost"
+      CloudFlare__Token: "dev"
+      EventingSystem__BaseUrl: "http://localhost"
+      EventingSystem__Token: "dev"
+      Reporting__BaseUrl: "http://localhost"
+      Reporting__Token: "dev"
+      AWS__AccessKey: "dev"
+      AWS__SecretKey: "dev"
+      AWS__AssetsS3BucketName: "dev-bucket"
+      HangfireSettings__Username: "dev"
+      HangfireSettings__Password: "dev"
+      App__ServerRootAddress: "http://localhost:5200/"
+      App__CorsOrigins: "http://localhost:3000"
+      Kestrel__Endpoints__http__Url: "http://0.0.0.0:8080"
+      Kestrel__Endpoints__Grpc__Url: "http://0.0.0.0:8082"
+      Kestrel__Endpoints__Grpc__Protocols: "Http2"
+    ports:
+      - "5200:8080"
+
+volumes:
+  keycloak_db_data:
+  static_api_db_data:

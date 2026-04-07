@@ -52,17 +52,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Reference Include="Static.Result">
-      <HintPath>..\Static-Identity.Grpc\bin\Debug\net8.0\Static.Result.dll</HintPath>
-    </Reference>
-  </ItemGroup>
-
-  <ItemGroup>
     <_ContentIncludedByDefault Remove="Json\permissionRole.json" />
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Controllers\Backoffice\BoUsers\" />
     <Folder Include="Controllers\Backoffice\User\" />
     <Folder Include="Controllers\Enduser\User\" />
   </ItemGroup>
