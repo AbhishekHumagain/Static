@@ -74,7 +74,6 @@ WORKDIR /app
 
 COPY --from=builder --chown=appuser:appgroup /app/publish .
 
-ENV ASPNETCORE_ENVIRONMENT=Production
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 
