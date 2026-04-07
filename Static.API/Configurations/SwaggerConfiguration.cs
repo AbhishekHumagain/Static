@@ -66,42 +66,33 @@ public static class SwaggerConfiguration
     /// <param name="configuration"></param>
     public static void UseSwaggerService(this WebApplication app, IConfiguration configuration)
     {
-        if (!app.Environment.IsProduction())
+        app.UseSwagger(opt =>
         {
-            app.UseSwagger(opt =>
-            {
-                opt.RouteTemplate = "/openapi/{documentName}.json";
-            });
-            app.UseSwaggerUI(options =>
-            {
-                var serverRootAddress = configuration.GetValue<string>("UrlAddress:ServerRootAddress");
-
-                options.SwaggerEndpoint("/openapi/all.json", "All Static API");
-                options.SwaggerEndpoint("/openapi/api-bo.json", "Back-Office API");
-                options.SwaggerEndpoint("/openapi/api-end-user.json", "End-User API");
-
-                options.IndexStream = () => Assembly.GetExecutingAssembly()
-                                                    .GetManifestResourceStream(
-                                                        "Static.API.wwwroot.swagger.ui.index.html");
-            });
-
-            // shall be removed after review
-            app.MapScalarApiReference(x =>
-            {
-                x.WithTitle("Static API V2")
-                 .WithTheme(ScalarTheme.Default)
-                 .WithLayout(ScalarLayout.Modern)
-                 .WithModels(false)
-                 .WithFavicon("https://cdn.betterttv.net/emote/5590b223b344e2c42a9e28e3/1x.webp")
-                 .WithDefaultHttpClient(ScalarTarget.Http, ScalarClient.Http11);
-
-                string[] documents = ["all", "api-end-user", "api-bo"];
-                x.AddDocuments(documents);
-            });
-        }
-        else
+            opt.RouteTemplate = "/openapi/{documentName}.json";
+        });
+        app.UseSwaggerUI(options =>
         {
-            app.UseHsts();
-        }
+            options.SwaggerEndpoint("/openapi/all.json", "All Static API");
+            options.SwaggerEndpoint("/openapi/api-bo.json", "Back-Office API");
+            options.SwaggerEndpoint("/openapi/api-end-user.json", "End-User API");
+
+            options.IndexStream = () => Assembly.GetExecutingAssembly()
+                                                .GetManifestResourceStream(
+                                                    "Static.API.wwwroot.swagger.ui.index.html");
+        });
+
+        // shall be removed after review
+        app.MapScalarApiReference(x =>
+        {
+            x.WithTitle("Static API V2")
+             .WithTheme(ScalarTheme.Default)
+             .WithLayout(ScalarLayout.Modern)
+             .WithModels(false)
+             .WithFavicon("https://cdn.betterttv.net/emote/5590b223b344e2c42a9e28e3/1x.webp")
+             .WithDefaultHttpClient(ScalarTarget.Http, ScalarClient.Http11);
+
+            string[] documents = ["all", "api-end-user", "api-bo"];
+            x.AddDocuments(documents);
+        });
     }
 }
