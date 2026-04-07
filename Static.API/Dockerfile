@@ -1,37 +1,41 @@
-# Force amd64 — Grpc.Tools protoc binary is linux/amd64 only
+# ────────────────────────────────────────────────────────────────────────────
+# Stage 1 — build
+# Force linux/amd64: Grpc.Tools protoc binary is amd64-only.
+# ────────────────────────────────────────────────────────────────────────────
 FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/sdk:10.0 AS builder
 
-WORKDIR /app
+WORKDIR /src
 
-# ── Copy solution manifests for layer-cached restore ──────────────────────
-COPY Static.sln .
+# ── 1. Restore layer (cached unless any .csproj / props changes) ─────────────
+COPY Static.sln               .
 COPY Directory.Packages.props .
-COPY nuget.config .
+COPY nuget.config             .
 
-# Copy every .csproj that Static.API depends on (direct + transitive)
-COPY Static.API/Static.API.csproj                             Static.API/
-COPY Static.Application/Static.Application.csproj             Static.Application/
-COPY Static.Domain/Static.Domain.csproj                       Static.Domain/
-COPY Static.Infrastructure/Static.Infrastructure.csproj       Static.Infrastructure/
-COPY Static.Helper/Static.Helper.csproj                       Static.Helper/
-COPY Static.Results/Static.Results.csproj                     Static.Results/
-COPY Static.QueryUtils/Static.QueryUtils.csproj               Static.QueryUtils/
-COPY Static.OpenTelemetry/Static.OpenTelemetry.csproj         Static.OpenTelemetry/
-COPY Static.Cryptography/Static.Cryptography.csproj           Static.Cryptography/
-COPY Static.DateTimeProvider/Static.DateTimeProvider.csproj   Static.DateTimeProvider/
-COPY Static.MediatR/Static.MediatR.csproj                     Static.MediatR/
-COPY Static.Redis/Static.Redis.csproj                         Static.Redis/
-COPY Static.UserSession/Static.UserSession.csproj             Static.UserSession/
+# Projects that Static.API depends on (direct + transitive)
+COPY Static.API/Static.API.csproj                                 Static.API/
+COPY Static.Application/Static.Application.csproj                 Static.Application/
+COPY Static.Domain/Static.Domain.csproj                           Static.Domain/
+COPY Static.Identity/Static.Identity.csproj                       Static.Identity/
+COPY Static.Infrastructure/Static.Infrastructure.csproj           Static.Infrastructure/
+COPY Static.Helper/Static.Helper.csproj                           Static.Helper/
+COPY Static.Results/Static.Results.csproj                         Static.Results/
+COPY Static.QueryUtils/Static.QueryUtils.csproj                   Static.QueryUtils/
+COPY Static.OpenTelemetry/Static.OpenTelemetry.csproj             Static.OpenTelemetry/
+COPY Static.Cryptography/Static.Cryptography.csproj               Static.Cryptography/
+COPY Static.DateTimeProvider/Static.DateTimeProvider.csproj       Static.DateTimeProvider/
+COPY Static.MediatR/Static.MediatR.csproj                         Static.MediatR/
+COPY Static.Redis/Static.Redis.csproj                             Static.Redis/
+COPY Static.UserSession/Static.UserSession.csproj                 Static.UserSession/
 COPY Static.EntityFrameworkCore/Static.EntityFrameworkCore.csproj Static.EntityFrameworkCore/
-COPY Static.Protos/Static.Protos.csproj                       Static.Protos/
+COPY Static.Protos/Static.Protos.csproj                           Static.Protos/
 
-RUN dotnet restore Static.API/Static.API.csproj \
-    --packages /root/.nuget/packages
+RUN dotnet restore Static.API/Static.API.csproj
 
-# ── Copy all source and publish ───────────────────────────────────────────
+# ── 2. Copy source and publish ───────────────────────────────────────────────
 COPY Static.API/               Static.API/
 COPY Static.Application/       Static.Application/
 COPY Static.Domain/            Static.Domain/
+COPY Static.Identity/          Static.Identity/
 COPY Static.Infrastructure/    Static.Infrastructure/
 COPY Static.Helper/            Static.Helper/
 COPY Static.Results/           Static.Results/
@@ -47,16 +51,31 @@ COPY Static.Protos/            Static.Protos/
 
 RUN dotnet publish Static.API/Static.API.csproj \
     -c Release \
-    -o /app/release
+    --no-restore \
+    -o /app/publish
 
-# ── Runtime ───────────────────────────────────────────────────────────────
-FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/aspnet:10.0
+# ────────────────────────────────────────────────────────────────────────────
+# Stage 2 — runtime (lean image, no SDK)
+# ────────────────────────────────────────────────────────────────────────────
+FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+
+# Non-root user for security (Debian-based image)
+RUN groupadd --system --gid 1001 appgroup \
+ && useradd  --system --uid 1001 --gid appgroup --shell /bin/sh --no-create-home appuser
 
 WORKDIR /app
 
-COPY --from=builder /app/release .
+COPY --from=builder --chown=appuser:appgroup /app/publish .
 
+# Swagger UI static assets (wwwroot)
+# Already included in the publish output if <Content Include="wwwroot/**" CopyToPublishDirectory="PreserveNewest" />
+# No extra COPY needed.
+
+ENV ASPNETCORE_ENVIRONMENT=Production
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
+EXPOSE 8082
+
+USER appuser
 
 ENTRYPOINT ["dotnet", "Static.API.dll"]
