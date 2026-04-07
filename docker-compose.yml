@@ -22,6 +22,14 @@ services:
   # ════════════════════════════════════════════════════════════
   # 2. Keycloak identity provider
   #    Admin UI  →  http://localhost:8080   (admin / admin)
+  #    Realm     →  http://localhost:8080/realms/static
+  #
+  #    Realm "static" is auto-imported from keycloak/realm-static.json
+  #    on first boot (Keycloak skips the import if the realm already exists).
+  #
+  #    Google OAuth — set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env.
+  #    Redirect URI to register in Google Cloud Console:
+  #      http://localhost:8080/realms/static/broker/google/endpoint
   # ════════════════════════════════════════════════════════════
   keycloak:
     image: quay.io/keycloak/keycloak:26.2
@@ -30,7 +38,7 @@ services:
     depends_on:
       keycloak-db:
         condition: service_healthy
-    command: start-dev
+    command: start-dev --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
@@ -41,6 +49,14 @@ services:
       KC_HTTP_ENABLED: "true"
       KC_HOSTNAME_STRICT: "false"
       KC_HTTP_PORT: "8080"
+      # Client secret injected into realm JSON via ${env.KEYCLOAK_CLIENT_SECRET}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-static-client-secret}
+      # Google OAuth — obtain from https://console.cloud.google.com/
+      # Authorized redirect URI: http://localhost:8080/realms/static/broker/google/endpoint
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-CONFIGURE_ME}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-CONFIGURE_ME}
+    volumes:
+      - ./keycloak/realm-static.json:/opt/keycloak/data/import/realm-static.json:ro
     ports:
       - "8080:8080"
     healthcheck:
@@ -52,41 +68,7 @@ services:
       start_period: 30s
 
   # ════════════════════════════════════════════════════════════
-  # 3. Static.Keycloak — identity management service
-  #    Swagger  →  http://localhost:5100/swagger
-  #
-  #    Endpoints:
-  #      POST /auth/login               — get tokens
-  #      POST /auth/logout              — revoke session
-  #      POST /auth/refresh             — refresh tokens
-  #      GET  /auth/userinfo            — current user info
-  #      POST /users/students           — register student
-  #      POST /users/teachers           — register teacher
-  #      GET  /users                    — list all users
-  #      DELETE /users/{id}             — delete user
-  # ════════════════════════════════════════════════════════════
-  static-keycloak:
-    build:
-      context: .
-      dockerfile: Static.Keycloak/Dockerfile
-    container_name: static-keycloak
-    restart: unless-stopped
-    depends_on:
-      keycloak:
-        condition: service_healthy
-    environment:
-      ASPNETCORE_ENVIRONMENT: Development
-      Keycloak__BaseUrl: http://keycloak:8080
-      Keycloak__Realm: static
-      Keycloak__ClientId: static-client
-      Keycloak__ClientSecret: ${KEYCLOAK_CLIENT_SECRET:-change-me}
-      Keycloak__AdminUsername: admin
-      Keycloak__AdminPassword: admin
-    ports:
-      - "5100:8080"
-
-  # ════════════════════════════════════════════════════════════
-  # 4. Static.API Postgres
+  # 3. Static.API Postgres
   # ════════════════════════════════════════════════════════════
   static-api-db:
     image: postgres:17-alpine
@@ -105,23 +87,24 @@ services:
       retries: 5
 
   # ════════════════════════════════════════════════════════════
-  # 5. Static.API — core business logic
+  # 4. Static.API — core business logic
   #    Swagger  →  http://localhost:5200/swagger
   #
-  #    Protected endpoints (Bearer token from Keycloak):
-  #      GET  /api/students             — Teacher / SchoolLeader / SuperAdmin
-  #      GET  /api/students/{id}        — Teacher / SchoolLeader / SuperAdmin / Student
-  #      POST /api/students             — SchoolLeader / SuperAdmin
-  #      PUT  /api/students/{id}        — SchoolLeader / SuperAdmin
-  #      DELETE /api/students/{id}      — SuperAdmin
-  #      GET  /api/students/me          — Student (self)
+  #    Auth endpoints (Keycloak tokens):
+  #      POST /api/auth/login              — username + password
+  #      POST /api/auth/logout             — invalidate session
+  #      POST /api/auth/refresh            — refresh access token
+  #      GET  /api/auth/userinfo           — current user claims
+  #      GET  /api/auth/google?redirect_uri=...   — Google OAuth URL
+  #      POST /api/auth/google/callback    — exchange OAuth code for tokens
   #
-  #      GET  /api/teachers             — SchoolLeader / SuperAdmin
-  #      GET  /api/teachers/{id}        — Teacher / SchoolLeader / SuperAdmin
-  #      POST /api/teachers             — SchoolLeader / SuperAdmin
-  #      PUT  /api/teachers/{id}        — SchoolLeader / SuperAdmin
-  #      DELETE /api/teachers/{id}      — SuperAdmin
-  #      GET  /api/teachers/me          — Teacher (self)
+  #    User registration (creates user in Keycloak):
+  #      POST /api/users/students          — register student
+  #      POST /api/users/teachers          — register teacher
+  #
+  #    Back-office (SuperAdmin only):
+  #      GET    /api-bo/users              — list all users
+  #      DELETE /api-bo/users/{id}         — delete user
   # ════════════════════════════════════════════════════════════
   static-api:
     build:
@@ -140,15 +123,18 @@ services:
       ConnectionStrings__DefaultConnection: >
         User ID=static;Password=static;Host=static-api-db;Port=5432;
         Database=static;Pooling=true;MinPoolSize=1;MaxPoolSize=20;Timeout=30
-      # Keycloak JWT validation
+      # Keycloak JWT validation + admin + client
       Keycloak__BaseUrl: http://keycloak:8080
       Keycloak__Realm: static
       Keycloak__ClientId: static-client
-      # Legacy JWT (kept to satisfy ArgumentNullException guard — not used for auth)
+      Keycloak__ClientSecret: ${KEYCLOAK_CLIENT_SECRET:-static-client-secret}
+      Keycloak__AdminUsername: admin
+      Keycloak__AdminPassword: admin
+      # Legacy JWT (satisfies ArgumentNullException guard — not used for auth)
       Authentication__JwtBearer__SecurityKey: "static-legacy-key-not-used-32chars!!"
       Authentication__JwtBearer__Issuer: "Static-Identity"
       Authentication__JwtBearer__Audience: "Static-Identity"
-      # Encryption (required by startup guards)
+      # Encryption
       Encryption__TokenPassPhrase: "dev-token-passphrase-32chars!!!!"
       Encryption__PassPhrase: "dev-passphrase-32characters!!!!"
       Encryption__Salt: "saltval1"
@@ -171,7 +157,6 @@ services:
       HangfireSettings__Password: "dev"
       App__ServerRootAddress: "http://localhost:5200/"
       App__CorsOrigins: "http://localhost:3000"
-      # Override the Kestrel HTTPS config from appsettings.json — HTTP only in Docker
       Kestrel__Endpoints__http__Url: "http://0.0.0.0:8080"
       Kestrel__Endpoints__Grpc__Url: "http://0.0.0.0:8082"
       Kestrel__Endpoints__Grpc__Protocols: "Http2"

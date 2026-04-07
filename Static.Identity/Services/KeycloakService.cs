@@ -7,7 +7,8 @@ using Static.Identity.Options;
 namespace Static.Identity.Services;
 
 /// <summary>
-/// Communicates with Keycloak's OpenID Connect endpoints for token operations.
+/// Communicates with Keycloak's OpenID Connect endpoints for token operations
+/// and social login via the Google identity provider.
 /// </summary>
 internal sealed class KeycloakService(
     HttpClient httpClient,
@@ -23,6 +24,11 @@ internal sealed class KeycloakService(
 
     private string UserInfoEndpoint =>
         $"{_opt.BaseUrl}/realms/{_opt.Realm}/protocol/openid-connect/userinfo";
+
+    private string AuthEndpoint =>
+        $"{_opt.BaseUrl}/realms/{_opt.Realm}/protocol/openid-connect/auth";
+
+    // ── Standard OIDC ────────────────────────────────────────────────────────
 
     public async Task<TokenResponse> LoginAsync(string username, string password, CancellationToken ct = default)
     {
@@ -83,5 +89,43 @@ internal sealed class KeycloakService(
 
         var json = await response.Content.ReadAsStringAsync(ct);
         return JsonSerializer.Deserialize<Dictionary<string, object>>(json)!;
+    }
+
+    // ── Google / Social login (Authorization Code flow) ──────────────────────
+
+    public Task<string> GetGoogleAuthUrlAsync(string redirectUri, CancellationToken ct = default)
+    {
+        // Build the Keycloak authorization URL.
+        // kc_idp_hint=google instructs Keycloak to skip its own login page
+        // and forward the user directly to Google.
+        var url = $"{AuthEndpoint}" +
+                  $"?client_id={Uri.EscapeDataString(_opt.ClientId)}" +
+                  $"&response_type=code" +
+                  $"&scope=openid%20profile%20email" +
+                  $"&kc_idp_hint=google" +
+                  $"&redirect_uri={Uri.EscapeDataString(redirectUri)}";
+
+        return Task.FromResult(url);
+    }
+
+    public async Task<TokenResponse> ExchangeCodeAsync(string code, string redirectUri, CancellationToken ct = default)
+    {
+        // Standard OIDC authorization_code grant.
+        // Keycloak has already handled the Google OAuth exchange internally;
+        // we just trade the authorization code for Keycloak-issued tokens.
+        var form = new Dictionary<string, string>
+        {
+            ["grant_type"]    = "authorization_code",
+            ["code"]          = code,
+            ["redirect_uri"]  = redirectUri,
+            ["client_id"]     = _opt.ClientId,
+            ["client_secret"] = _opt.ClientSecret
+        };
+
+        var response = await httpClient.PostAsync(TokenEndpoint, new FormUrlEncodedContent(form), ct);
+        response.EnsureSuccessStatusCode();
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        return JsonSerializer.Deserialize<TokenResponse>(json)!;
     }
 }
