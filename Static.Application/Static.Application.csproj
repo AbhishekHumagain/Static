@@ -31,6 +31,7 @@
     <ProjectReference Include="..\Static.Cryptography\Static.Cryptography.csproj" />
     <ProjectReference Include="..\Static.Domain\Static.Domain.csproj" />
     <ProjectReference Include="..\Static.Helper\Static.Helper.csproj" />
+    <ProjectReference Include="..\Static.Identity\Static.Identity.csproj" />
     <ProjectReference Include="..\Static.MediatR\Static.MediatR.csproj" />
     <ProjectReference Include="..\Static.Protos\Static.Protos.csproj" />
     <ProjectReference Include="..\Static.QueryUtils\Static.QueryUtils.csproj" />

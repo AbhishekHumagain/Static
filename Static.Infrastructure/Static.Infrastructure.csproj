@@ -22,12 +22,12 @@
     <PackageReference Include="Microsoft.Extensions.Localization"/>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL"/>
     <PackageReference Include="RabbitMQ.Client"/>
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer"/>
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore"/>
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Static.Application\Static.Application.csproj" />
+    <ProjectReference Include="..\Static.Identity\Static.Identity.csproj" />
   </ItemGroup>
 
   <ItemGroup>
