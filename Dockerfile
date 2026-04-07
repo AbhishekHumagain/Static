@@ -1,53 +1,83 @@
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS builder
+# ────────────────────────────────────────────────────────────────────────────
+# Stage 1 — build
+# Force linux/amd64: Grpc.Tools protoc binary is amd64-only.
+# ────────────────────────────────────────────────────────────────────────────
+FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/sdk:10.0 AS builder
 
-ARG GITLAB_USER
-ARG GITLAB_ACCESS_TOKEN
-ARG SERVICE_NAME
+WORKDIR /src
+
+# ── Override nuget.config: drop private GitLab feeds (packages not used) ────
+RUN echo '<?xml version="1.0" encoding="utf-8"?>\n\
+<configuration>\n\
+  <packageSources>\n\
+    <clear />\n\
+    <add key="nuget" value="https://api.nuget.org/v3/index.json" />\n\
+  </packageSources>\n\
+</configuration>' > /src/nuget.config
+
+# ── 1. Copy solution manifests for cached restore layer ───────────────────────
+COPY Static.sln               .
+COPY Directory.Packages.props .
+
+# Projects that Static.API depends on (direct + transitive)
+COPY Static.API/Static.API.csproj                                 Static.API/
+COPY Static.Application/Static.Application.csproj                 Static.Application/
+COPY Static.Domain/Static.Domain.csproj                           Static.Domain/
+COPY Static.Identity/Static.Identity.csproj                       Static.Identity/
+COPY Static.Infrastructure/Static.Infrastructure.csproj           Static.Infrastructure/
+COPY Static.Helper/Static.Helper.csproj                           Static.Helper/
+COPY Static.Results/Static.Results.csproj                         Static.Results/
+COPY Static.QueryUtils/Static.QueryUtils.csproj                   Static.QueryUtils/
+COPY Static.OpenTelemetry/Static.OpenTelemetry.csproj             Static.OpenTelemetry/
+COPY Static.Cryptography/Static.Cryptography.csproj               Static.Cryptography/
+COPY Static.DateTimeProvider/Static.DateTimeProvider.csproj       Static.DateTimeProvider/
+COPY Static.MediatR/Static.MediatR.csproj                         Static.MediatR/
+COPY Static.Redis/Static.Redis.csproj                             Static.Redis/
+COPY Static.UserSession/Static.UserSession.csproj                 Static.UserSession/
+COPY Static.EntityFrameworkCore/Static.EntityFrameworkCore.csproj Static.EntityFrameworkCore/
+COPY Static.Protos/Static.Protos.csproj                           Static.Protos/
+
+RUN dotnet restore Static.API/Static.API.csproj
+
+# ── 2. Copy all source and publish ────────────────────────────────────────────
+COPY Static.API/               Static.API/
+COPY Static.Application/       Static.Application/
+COPY Static.Domain/            Static.Domain/
+COPY Static.Identity/          Static.Identity/
+COPY Static.Infrastructure/    Static.Infrastructure/
+COPY Static.Helper/            Static.Helper/
+COPY Static.Results/           Static.Results/
+COPY Static.QueryUtils/        Static.QueryUtils/
+COPY Static.OpenTelemetry/     Static.OpenTelemetry/
+COPY Static.Cryptography/      Static.Cryptography/
+COPY Static.DateTimeProvider/  Static.DateTimeProvider/
+COPY Static.MediatR/           Static.MediatR/
+COPY Static.Redis/             Static.Redis/
+COPY Static.UserSession/       Static.UserSession/
+COPY Static.EntityFrameworkCore/ Static.EntityFrameworkCore/
+COPY Static.Protos/            Static.Protos/
+
+RUN dotnet publish Static.API/Static.API.csproj \
+    -c Release \
+    --no-restore \
+    -o /app/publish
+
+# ────────────────────────────────────────────────────────────────────────────
+# Stage 2 — runtime (lean image, no SDK)
+# ────────────────────────────────────────────────────────────────────────────
+FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+
+RUN groupadd --system --gid 1001 appgroup \
+ && useradd  --system --uid 1001 --gid appgroup --shell /bin/sh --no-create-home appuser
 
 WORKDIR /app
 
-# Copy everything and build
-COPY . .
+COPY --from=builder --chown=appuser:appgroup /app/publish .
 
-RUN mkdir /https \
-    && dotnet dev-certs https -ep /https/aspnetapp.pfx \
-    && dotnet dev-certs https --trust \
-    && dotnet restore ${SERVICE_NAME}/ \
-    && dotnet publish -c Release -o release
+ENV ASPNETCORE_ENVIRONMENT=Production
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
 
+USER appuser
 
-# Build runtime image
-FROM mcr.microsoft.com/dotnet/aspnet:8.0
-
-RUN apt-get update && apt-get install -y --no-install-recommends wget && \
-    GRPC_HEALTH_PROBE_VERSION=v0.4.13 && \
-    wget -qO /bin/grpc_health_probe https://github.com/grpc-ecosystem/grpc-health-probe/releases/download/${GRPC_HEALTH_PROBE_VERSION}/grpc_health_probe-linux-amd64 && \
-    chmod +x /bin/grpc_health_probe
-
-# ARG PORT
-ARG SERVICE_NAME
-
-# RUN addgroup --system --gid 1000 customgroup \
-#     && adduser --system --uid 1000 --ingroup customgroup --shell /bin/sh customuser \
-#     && mkdir /https
-RUN mkdir /https
-
-WORKDIR /app
-    
-COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
-
-COPY --from=builder /https/aspnetapp.pfx /https/
-    
-COPY --from=builder /app/release .
-
-ENV \
-    DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false \
-    ASPNETCORE_Kestrel__Certificates__Default__Path=/https/aspnetapp.pfx \
-    APP=${SERVICE_NAME}
-    # ASPNETCORE_URLS=http://0.0.0.0:${PORT} \
-
-# EXPOSE $PORT
-
-# USER customuser
-
-CMD dotnet $APP.dll
+ENTRYPOINT ["dotnet", "Static.API.dll"]
