@@ -168,11 +168,7 @@ public static class ConfigureServices
 
         services.AddHttpClient();
 
-        services.AddHttpClient<ICodeExecutionService, PistonCodeExecutionService>(c =>
-        {
-            c.BaseAddress = new Uri("https://emkc.org/");
-            c.Timeout = TimeSpan.FromSeconds(30);
-        });
+        services.AddScoped<ICodeExecutionService, LocalPythonExecutionService>();
 
         #endregion
 

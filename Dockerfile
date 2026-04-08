@@ -67,6 +67,12 @@ RUN dotnet publish Static.API/Static.API.csproj \
 # ────────────────────────────────────────────────────────────────────────────
 FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 
+# Install Python 3 for the code execution sandbox
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 \
+ && ln -sf /usr/bin/python3 /usr/local/bin/python \
+ && rm -rf /var/lib/apt/lists/*
+
 RUN groupadd --system --gid 1001 appgroup \
  && useradd  --system --uid 1001 --gid appgroup --shell /bin/sh --no-create-home appuser
 
