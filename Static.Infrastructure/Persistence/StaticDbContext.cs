@@ -1,6 +1,7 @@
 ﻿using System.Reflection;
 using Static.Application.Common.Interfaces;
 using Static.Domain.Entities;
+using Static.Domain.Entities.Playground;
 using Static.EntityFrameworkCore.Extensions;
 using Static.Infrastructure.Common;
 using MediatR;
@@ -21,6 +22,8 @@ public class StaticDbContext(
     public DbSet<UserNotification> UserNotification => Set<UserNotification>();
     public DbSet<User> User => Set<User>();
     public DbSet<UserLoginAttempt> UserLoginAttempt => Set<UserLoginAttempt>();
+    public DbSet<Lesson> Lesson => Set<Lesson>();
+    public DbSet<CodeExample> CodeExample => Set<CodeExample>();
 
 
     protected override void OnModelCreating(ModelBuilder builder)
