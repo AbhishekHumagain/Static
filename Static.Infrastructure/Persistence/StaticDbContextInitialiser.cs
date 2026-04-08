@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Static.Infrastructure.Persistence;
 
@@ -17,7 +18,7 @@ public class StaticDbContextInitializer
     {
         try
         {
-            // await _context.Database.MigrateAsync();
+            await _context.Database.MigrateAsync();
         }
         catch (Exception ex)
         {
