@@ -1,0 +1,23 @@
+using FluentValidation;
+using Static.Domain.Enums;
+using Static.MediatR.Command;
+
+namespace Static.Application.Backoffice.Playground.Commands;
+
+public sealed record CreateLessonCommand(
+    string Title,
+    string Description,
+    LessonCategory Category,
+    int OrderIndex,
+    bool IsPublished = true) : ICommand<Guid>;
+
+public sealed class CreateLessonCommandValidator : AbstractValidator<CreateLessonCommand>
+{
+    public CreateLessonCommandValidator()
+    {
+        RuleFor(x => x.Title).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.Description).NotEmpty().MaximumLength(1000);
+        RuleFor(x => x.Category).IsInEnum();
+        RuleFor(x => x.OrderIndex).GreaterThanOrEqualTo(0);
+    }
+}

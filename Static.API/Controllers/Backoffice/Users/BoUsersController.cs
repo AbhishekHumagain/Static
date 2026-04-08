@@ -48,7 +48,7 @@ public sealed class BoUsersController : ApiBoControllerBase
         var result = await Mediator.Send(new DeleteUserCommand(userId), ct);
 
         return result.Match<IActionResult>(
-            ()    => NoContent(),
+            NoContent,
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
     }
 }

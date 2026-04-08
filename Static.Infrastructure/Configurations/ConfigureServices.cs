@@ -30,6 +30,7 @@ using Static.Infrastructure.Services.AmazonService.SQS;
 using Static.Infrastructure.Services.Cache;
 using Static.Infrastructure.Services.CloudFlareService;
 using Static.Infrastructure.Services.RabbitMqService;
+using Static.Infrastructure.Services.CodeExecution;
 using System.Net.Http.Headers;
 using System.Reflection;
 using System.Text;
@@ -166,6 +167,12 @@ public static class ConfigureServices
         #endregion
 
         services.AddHttpClient();
+
+        services.AddHttpClient<ICodeExecutionService, PistonCodeExecutionService>(c =>
+        {
+            c.BaseAddress = new Uri("https://emkc.org/");
+            c.Timeout = TimeSpan.FromSeconds(30);
+        });
 
         #endregion
 
