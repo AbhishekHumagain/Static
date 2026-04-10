@@ -116,7 +116,8 @@ public static class ConfigureServices
 
         services.AddAuthService(configuration, isProduction);
         // Keycloak OIDC services (IKeycloakService, IKeycloakAdminService) + JWT Bearer validation
-        services.AddKeycloakIdentity(configuration);
+        // isProduction controls RequireHttpsMetadata on the JWT handler (true = enforce HTTPS)
+        services.AddKeycloakIdentity(configuration, isProduction);
 
         #endregion
 

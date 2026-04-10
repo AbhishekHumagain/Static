@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Static.Identity.Options;
 using Static.Identity.Services;
 
@@ -21,12 +22,19 @@ public static class ServiceCollectionExtensions
     /// Registers the Keycloak identity services:
     ///  - <see cref="IKeycloakService"/>  for OIDC token operations (login / logout / refresh / userinfo)
     ///  - <see cref="IKeycloakAdminService"/> for user management (create / delete / list users)
-    ///  - A named JWT Bearer scheme that validates Keycloak-issued RS256 tokens and
+    ///  - A named JWT Bearer scheme ("Keycloak") that validates Keycloak-issued RS256 tokens and
     ///    maps realm/client roles to <see cref="ClaimTypes.Role"/> for [Authorize(Roles="...")] support.
+    ///  - Sets "Keycloak" as the default authenticate, challenge, and forbid scheme so that
+    ///    plain [Authorize] attributes work without specifying the scheme explicitly.
     /// </summary>
+    /// <param name="isProduction">
+    ///   When <c>true</c>, enforces HTTPS metadata on the JWT Bearer handler (security requirement).
+    ///   Set to <c>false</c> only for local development where Keycloak runs without TLS.
+    /// </param>
     public static IServiceCollection AddKeycloakIdentity(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        bool isProduction = false)
     {
         // Bind options from appsettings "Keycloak" section
         services.Configure<KeycloakOptions>(configuration.GetSection(KeycloakOptions.Section));
@@ -45,22 +53,37 @@ public static class ServiceCollectionExtensions
         {
             var authority = $"{baseUrl}/realms/{realm}";
 
-            services.AddAuthentication()
+            // Set "Keycloak" as the application-wide default scheme.
+            // This means [Authorize] without an explicit scheme uses Keycloak JWT validation.
+            // The legacy symmetric-key Bearer scheme (AddAuthService) remains registered
+            // for backward compatibility but is no longer the default.
+            services.AddAuthentication(options =>
+                    {
+                        options.DefaultAuthenticateScheme = KeycloakScheme;
+                        options.DefaultChallengeScheme    = KeycloakScheme;
+                        options.DefaultForbidScheme       = KeycloakScheme;
+                    })
                     .AddJwtBearer(KeycloakScheme, options =>
                     {
                         options.Authority = authority;
-                        // Allow HTTP in development; Keycloak often runs without TLS locally
-                        options.RequireHttpsMetadata = false;
+
+                        // Security: require HTTPS in production.
+                        // In development Keycloak typically runs over HTTP.
+                        options.RequireHttpsMetadata = isProduction;
 
                         options.TokenValidationParameters = new()
                         {
                             ValidateIssuer           = true,
                             ValidIssuer              = authority,
-                            // Keycloak may put clientId in "azp" rather than "aud" — disable for flexibility
-                            ValidateAudience         = false,
+                            // Keycloak tokens carry "aud": "account" by default.
+                            // We validate it explicitly to prevent token reuse across services.
+                            ValidateAudience         = true,
+                            ValidAudiences           = ["account", clientId ?? string.Empty],
                             ValidateLifetime         = true,
+                            // Zero clock skew — tokens are short-lived; do not allow drift.
                             ClockSkew                = TimeSpan.Zero,
                             ValidateIssuerSigningKey = true,
+                            // Map Keycloak claims to ASP.NET Core conventions
                             RoleClaimType            = ClaimTypes.Role,
                             NameClaimType            = "preferred_username"
                         };
@@ -70,6 +93,15 @@ public static class ServiceCollectionExtensions
                             OnTokenValidated = context =>
                             {
                                 MapKeycloakRoles(context, clientId);
+                                return Task.CompletedTask;
+                            },
+                            // Security: log authentication failures for observability
+                            OnAuthenticationFailed = context =>
+                            {
+                                var logger = context.HttpContext.RequestServices
+                                    .GetRequiredService<Microsoft.Extensions.Logging.ILogger<JwtBearerHandler>>();
+                                logger.LogWarning("Keycloak JWT authentication failed: {Error}",
+                                    context.Exception.Message);
                                 return Task.CompletedTask;
                             }
                         };
