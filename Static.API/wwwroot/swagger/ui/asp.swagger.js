@@ -49,7 +49,7 @@ var asp = asp || {};
 
      
 
-        var apiUrl = '/api/identity/login';
+        var apiUrl = '/api/auth/login';
         
         xhr.open('POST', apiUrl, true);
         xhr.setRequestHeader('Content-type', 'application/json');

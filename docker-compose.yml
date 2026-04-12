@@ -92,8 +92,11 @@ services:
       keycloak:
         condition: service_healthy
     env_file: .env
+    environment:
+      # Inside Docker, reach Keycloak via the service name, not localhost
+      Keycloak__BaseUrl: http://keycloak:8080
     ports:
-      - "5200:8080"
+      - "5200:5200"
 
 volumes:
   keycloak_db_data:
