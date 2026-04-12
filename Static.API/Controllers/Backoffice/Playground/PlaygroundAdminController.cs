@@ -55,12 +55,14 @@ public sealed class PlaygroundAdminController : ApiControllerBase
     }
 
     /// <summary>
-    /// Save (patch) the code and expected output of a code example after testing.
-    /// Teacher workflow: run code via POST /api/playground/execute → verify output → call this endpoint to persist.
+    /// Save the code of an example after a teacher has tested it.
+    /// The API automatically executes the code and stores the output as ExpectedOutput.
+    /// Returns the saved code and the captured output so the frontend can display it.
+    /// Teacher workflow: edit code → POST /api/playground/execute (preview) → PATCH here (persist).
     /// Accessible by: Teacher, SuperAdmin.
     /// </summary>
     [HttpPatch("examples/{id:guid}/save")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -71,10 +73,10 @@ public sealed class PlaygroundAdminController : ApiControllerBase
         CancellationToken ct)
     {
         var result = await Mediator.Send(
-            new SaveCodeExampleCommand(id, request.Code, request.ExpectedOutput), ct);
+            new SaveCodeExampleCommand(id, request.Code), ct);
 
         return result.Match<IActionResult>(
-            ()    => NoContent(),
+            saved => Ok(saved),
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
     }
 
@@ -109,10 +111,8 @@ public sealed class PlaygroundAdminController : ApiControllerBase
     }
 }
 
-/// <summary>Patch just the code and expected output after a teacher tests it.</summary>
-public sealed record SaveCodeExampleRequest(
-    string Code,
-    string? ExpectedOutput);
+/// <summary>Save request — only send the code. Output is captured automatically by running it.</summary>
+public sealed record SaveCodeExampleRequest(string Code);
 
 /// <summary>Full code example update payload.</summary>
 public sealed record UpdateCodeExampleRequest(

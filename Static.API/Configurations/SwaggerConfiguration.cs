@@ -42,10 +42,11 @@ public static class SwaggerConfiguration
             var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
             options.IncludeXmlComments(xmlPath);
 
+            // Define the Bearer scheme — paste your Keycloak JWT token into the Swagger UI
             options.AddSecurityDefinition("Bearer",
                 new OpenApiSecurityScheme
                 {
-                    Description = "JWT Authorization header using the Bearer scheme. Example: \"Authorization: Bearer {token}\"",
+                    Description = "Enter your Keycloak JWT token below.\n\nExample: eyJhbGci...",
                     Name = "Authorization",
                     In = ParameterLocation.Header,
                     Type = SecuritySchemeType.Http,
@@ -53,9 +54,10 @@ public static class SwaggerConfiguration
                     Scheme = "Bearer"
                 });
 
+            // Apply the Bearer requirement globally to all endpoints
             options.AddSecurityRequirement((document) => new OpenApiSecurityRequirement()
             {
-                [new OpenApiSecuritySchemeReference("oauth2", document)] = ["readAccess", "writeAccess"]
+                [new OpenApiSecuritySchemeReference("Bearer", document)] = []
             });
         });
 
