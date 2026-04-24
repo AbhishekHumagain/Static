@@ -1,0 +1,32 @@
+using Static.Application.Common.CurrentUserService;
+using Static.Application.Common.Interfaces;
+using Static.Domain.Entities;
+using Static.EntityFrameworkCore.Repository.Guid;
+using Static.MediatR.Query;
+using Static.Results;
+
+namespace Static.Application.EndUser.Uml.Queries;
+
+internal sealed class RenderSavedDiagramQueryHandler(
+    ICurrentUserService currentUser,
+    IGenericRepository<UmlDiagram> diagramRepo,
+    IPlantUmlService plantUml)
+    : IQueryHandler<RenderSavedDiagramQuery, string>
+{
+    public async Task<Result<string>> Handle(
+        RenderSavedDiagramQuery request, CancellationToken cancellationToken)
+    {
+        var diagram = await diagramRepo.GetAsync(request.Id, cancellationToken: cancellationToken);
+        if (diagram is null)
+            return UmlErrors.DiagramNotFound;
+
+        if (diagram.OwnerId != currentUser.UserId)
+            return UmlErrors.Forbidden;
+
+        var svg = await plantUml.RenderToSvgAsync(diagram.Content, cancellationToken);
+        if (svg is null)
+            return UmlErrors.RenderFailed;
+
+        return Result<string>.From(svg);
+    }
+}
