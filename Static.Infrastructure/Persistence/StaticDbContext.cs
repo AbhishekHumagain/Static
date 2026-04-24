@@ -24,6 +24,7 @@ public class StaticDbContext(
     public DbSet<UserLoginAttempt> UserLoginAttempt => Set<UserLoginAttempt>();
     public DbSet<Lesson> Lesson => Set<Lesson>();
     public DbSet<CodeExample> CodeExample => Set<CodeExample>();
+    public DbSet<UmlDiagram> UmlDiagram => Set<UmlDiagram>();
 
 
     protected override void OnModelCreating(ModelBuilder builder)
