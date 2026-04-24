@@ -874,6 +874,7 @@ public static class StaticConstants
         public const string CloudFlare = "CloudFlare";
         public const string EventingSystem = "EventingSystem";
         public const string Reporting = "Reporting";
+        public const string PlantUml = "PlantUml";
     }
 
     #region AWS

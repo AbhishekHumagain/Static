@@ -31,6 +31,7 @@ using Static.Infrastructure.Services.Cache;
 using Static.Infrastructure.Services.CloudFlareService;
 using Static.Infrastructure.Services.RabbitMqService;
 using Static.Infrastructure.Services.CodeExecution;
+using Static.Application.Common.Interfaces;
 using System.Net.Http.Headers;
 using System.Reflection;
 using System.Text;
@@ -215,6 +216,17 @@ public static class ConfigureServices
             c.DefaultRequestHeaders.Authorization =
                 new AuthenticationHeaderValue("Bearer", configuration["Reporting:Token"]!);
         });
+
+        #endregion
+
+        #region PlantUML Client
+
+        services.AddHttpClient(StaticConstants.HttpClients.PlantUml, c =>
+        {
+            c.BaseAddress = new Uri(configuration["PlantUml:BaseUrl"]!);
+        });
+
+        services.AddTransient<IPlantUmlService, PlantUmlService>();
 
         #endregion
 
