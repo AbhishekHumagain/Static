@@ -1,7 +1,8 @@
-﻿using System.Reflection;
+using System.Reflection;
 using Static.Application.Common.Interfaces;
 using Static.Domain.Entities;
 using Static.Domain.Entities.Playground;
+using Static.Domain.Entities.Srs;
 using Static.EntityFrameworkCore.Extensions;
 using Static.Infrastructure.Common;
 using MediatR;
@@ -26,6 +27,12 @@ public class StaticDbContext(
     public DbSet<CodeExample> CodeExample => Set<CodeExample>();
     public DbSet<UmlDiagram> UmlDiagram => Set<UmlDiagram>();
 
+    // ── SRS Editor ────────────────────────────────────────────────────────────
+    public DbSet<SrsTemplate> SrsTemplate => Set<SrsTemplate>();
+    public DbSet<SrsTemplateSectionDefinition> SrsTemplateSectionDefinition => Set<SrsTemplateSectionDefinition>();
+    public DbSet<SrsDocument> SrsDocument => Set<SrsDocument>();
+    public DbSet<SrsSection> SrsSection => Set<SrsSection>();
+
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -37,6 +44,19 @@ public class StaticDbContext(
         builder.Entity<User>()
                .HasIndex(d => d.NickName)
                .IsUnique();
+
+        // SRS relationships
+        builder.Entity<SrsTemplate>()
+               .HasMany(t => t.SectionDefinitions)
+               .WithOne(s => s.Template)
+               .HasForeignKey(s => s.TemplateId)
+               .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<SrsDocument>()
+               .HasMany(d => d.Sections)
+               .WithOne(s => s.Document)
+               .HasForeignKey(s => s.DocumentId)
+               .OnDelete(DeleteBehavior.Cascade);
 
         builder.ApplySoftDeleteQueryFilter();
     }
