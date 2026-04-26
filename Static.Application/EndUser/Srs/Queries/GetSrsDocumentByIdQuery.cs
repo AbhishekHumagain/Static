@@ -19,6 +19,8 @@ internal sealed class GetSrsDocumentByIdQueryHandler(
     public async Task<Result<SrsDocumentDto>> Handle(
         GetSrsDocumentByIdQuery request, CancellationToken cancellationToken)
     {
+        var userId = currentUser.UserId;
+
         var doc = await documentRepo.GetAll()
             .Where(d => d.Id == request.Id && !d.IsDeleted)
             .Select(d => new
@@ -31,6 +33,8 @@ internal sealed class GetSrsDocumentByIdQueryHandler(
                 d.Version,
                 d.OwnerId,
                 d.TemplateId,
+                d.IsPublished,
+                d.IsTeacherContent,
                 d.CreationTime,
                 d.LastModificationTime,
                 Sections = d.Sections
@@ -53,8 +57,10 @@ internal sealed class GetSrsDocumentByIdQueryHandler(
         if (doc is null)
             return SrsErrors.DocumentNotFound;
 
-        if (doc.OwnerId != currentUser.UserId)
-            return SrsErrors.Forbidden;
+        // Accessible if: own item  OR  published teacher content
+        var canAccess = doc.OwnerId == userId || (doc.IsPublished && doc.IsTeacherContent);
+        if (!canAccess)
+            return SrsErrors.DocumentNotFound; // 404 — don't leak existence
 
         return Result<SrsDocumentDto>.From(new SrsDocumentDto(
             doc.Id,
@@ -67,6 +73,8 @@ internal sealed class GetSrsDocumentByIdQueryHandler(
             doc.Version,
             doc.OwnerId,
             doc.TemplateId,
+            doc.IsPublished,
+            doc.IsTeacherContent,
             doc.Sections,
             doc.CreationTime,
             doc.LastModificationTime));

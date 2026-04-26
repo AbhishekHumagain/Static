@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Static.Application.Common.CurrentUserService;
 using Static.Application.Common.Interfaces;
 using Static.Domain.Entities;
@@ -16,12 +17,18 @@ internal sealed class RenderSavedDiagramQueryHandler(
     public async Task<Result<string>> Handle(
         RenderSavedDiagramQuery request, CancellationToken cancellationToken)
     {
-        var diagram = await diagramRepo.GetAsync(request.Id, cancellationToken: cancellationToken);
+        var userId = currentUser.UserId;
+
+        var diagram = await diagramRepo.GetAll()
+            .Where(d => d.Id == request.Id && !d.IsDeleted)
+            .FirstOrDefaultAsync(cancellationToken);
+
         if (diagram is null)
             return UmlErrors.DiagramNotFound;
 
-        if (diagram.OwnerId != currentUser.UserId)
-            return UmlErrors.Forbidden;
+        var canAccess = diagram.OwnerId == userId || (diagram.IsPublished && diagram.IsTeacherContent);
+        if (!canAccess)
+            return UmlErrors.DiagramNotFound;
 
         var svg = await plantUml.RenderToSvgAsync(diagram.Content, cancellationToken);
         if (svg is null)

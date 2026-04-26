@@ -161,6 +161,26 @@ public sealed class WbsController : ApiControllerBase
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
     }
 
+    /// <summary>
+    /// Publish or un-publish a WBS document so all students can (or can no longer) see it.
+    /// Only the owner may call this, and only for teacher-created documents
+    /// (<c>isTeacherContent = true</c>). Students' documents cannot be published.
+    /// </summary>
+    [HttpPatch("documents/{id:guid}/visibility")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SetDocumentVisibility(
+        Guid id, [FromBody] SetWbsVisibilityRequest request, CancellationToken ct)
+    {
+        var result = await Mediator.Send(new SetWbsDocumentVisibilityCommand(id, request.IsPublished), ct);
+        return result.Match<IActionResult>(
+            ()    => Ok(new { id, request.IsPublished }),
+            error => Problem(detail: error.Message, statusCode: (int)error.Code));
+    }
+
     /// <summary>Soft-delete a WBS document and all its nodes.</summary>
     [HttpDelete("documents/{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -402,3 +422,6 @@ public sealed record NodePositionEntry(
     Guid   NodeId,
     double PositionX,
     double PositionY);
+
+/// <summary>Payload for publish / un-publish.</summary>
+public sealed record SetWbsVisibilityRequest(bool IsPublished);

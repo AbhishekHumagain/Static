@@ -33,6 +33,24 @@ public sealed class PlaygroundAdminController : ApiControllerBase
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
     }
 
+    /// <summary>
+    /// Publish or un-publish a lesson so students can (or can no longer) see it.
+    /// Accessible by: Teacher, SuperAdmin.
+    /// </summary>
+    [HttpPatch("lessons/{id:guid}/publish")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> PublishLesson(
+        Guid id, [FromBody] PublishLessonRequest request, CancellationToken ct)
+    {
+        var result = await Mediator.Send(new PublishLessonCommand(id, request.IsPublished), ct);
+        return result.Match<IActionResult>(
+            ()    => Ok(new { id, request.IsPublished }),
+            error => Problem(detail: error.Message, statusCode: (int)error.Code));
+    }
+
     // ── Code Examples ─────────────────────────────────────────────────────────
 
     /// <summary>
@@ -110,6 +128,9 @@ public sealed class PlaygroundAdminController : ApiControllerBase
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
     }
 }
+
+/// <summary>Payload for publish / un-publish a lesson.</summary>
+public sealed record PublishLessonRequest(bool IsPublished);
 
 /// <summary>Save request — only send the code. Output is captured automatically by running it.</summary>
 public sealed record SaveCodeExampleRequest(string Code);

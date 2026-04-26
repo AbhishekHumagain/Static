@@ -18,14 +18,18 @@ internal sealed class GetUmlDiagramsQueryHandler(
     {
         var userId = currentUser.UserId;
 
+        // Own items (any visibility) + published teacher items (visible to everyone)
         var diagrams = await diagramRepo.GetAll()
-            .Where(d => d.OwnerId == userId)
+            .Where(d => d.OwnerId == userId || (d.IsPublished && d.IsTeacherContent))
             .OrderByDescending(d => d.LastModificationTime ?? d.CreationTime)
             .Select(d => new UmlDiagramSummaryDto(
                 d.Id,
                 d.Title,
                 d.Description,
                 d.DiagramType,
+                d.IsPublished,
+                d.IsTeacherContent,
+                d.OwnerId,
                 d.CreationTime,
                 d.LastModificationTime))
             .ToListAsync(cancellationToken);

@@ -13,6 +13,9 @@ public sealed record WbsDocumentSummaryDto(
     string            StatusName,
     string            Version,
     int               NodeCount,
+    Guid              OwnerId,
     Guid?             TemplateId,
+    bool              IsPublished,
+    bool              IsTeacherContent,
     DateTime          CreationTime,
     DateTime?         LastModificationTime);

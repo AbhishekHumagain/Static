@@ -32,4 +32,16 @@ public class WbsDocument : BaseAuditableEntity
 
     /// <summary>All nodes in this document's WBS tree.</summary>
     public List<WbsNode> Nodes { get; set; } = [];
+
+    /// <summary>
+    /// When true, this document is visible to all authenticated users (not just the owner).
+    /// Only meaningful for teacher-owned documents — students cannot publish.
+    /// </summary>
+    public bool IsPublished { get; set; } = false;
+
+    /// <summary>
+    /// True when the creator held the Teacher role at the time of creation.
+    /// Used together with <see cref="IsPublished"/> to determine student visibility.
+    /// </summary>
+    public bool IsTeacherContent { get; set; } = false;
 }

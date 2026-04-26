@@ -18,6 +18,8 @@ public sealed record WbsDocumentDto(
     string            Version,
     Guid              OwnerId,
     Guid?             TemplateId,
+    bool              IsPublished,
+    bool              IsTeacherContent,
     List<WbsNodeDto>  Nodes,
     DateTime          CreationTime,
     DateTime?         LastModificationTime);

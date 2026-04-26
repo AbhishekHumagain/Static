@@ -19,6 +19,8 @@ internal sealed class GetWbsDocumentByIdQueryHandler(
     public async Task<Result<WbsDocumentDto>> Handle(
         GetWbsDocumentByIdQuery request, CancellationToken cancellationToken)
     {
+        var userId = currentUser.UserId;
+
         var doc = await documentRepo.GetAll()
             .Where(d => d.Id == request.Id && !d.IsDeleted)
             .Select(d => new
@@ -31,6 +33,8 @@ internal sealed class GetWbsDocumentByIdQueryHandler(
                 d.Version,
                 d.OwnerId,
                 d.TemplateId,
+                d.IsPublished,
+                d.IsTeacherContent,
                 d.CreationTime,
                 d.LastModificationTime,
                 Nodes = d.Nodes
@@ -62,32 +66,21 @@ internal sealed class GetWbsDocumentByIdQueryHandler(
         if (doc is null)
             return WbsErrors.DocumentNotFound;
 
-        if (doc.OwnerId != currentUser.UserId)
-            return WbsErrors.Forbidden;
+        // Accessible if: own item  OR  published teacher content
+        var canAccess = doc.OwnerId == userId || (doc.IsPublished && doc.IsTeacherContent);
+        if (!canAccess)
+            return WbsErrors.DocumentNotFound; // 404 — don't leak existence
 
-        // Build flat DTOs first, then assemble the nested tree
         var flatDtos = doc.Nodes
             .Select(n => new WbsNodeDto(
-                n.Id,
-                n.DocumentId,
-                n.ParentNodeId,
-                n.Title,
-                n.Description,
-                n.NodeType,
-                n.NodeType.ToString(),
-                n.Status,
-                n.Status.ToString(),
-                n.OrderIndex,
-                n.Level,
-                n.WbsCode,
-                n.Color,
-                n.DurationDays,
-                n.AssignedTo,
-                n.PositionX,
-                n.PositionY,
-                n.CreationTime,
-                n.LastModificationTime,
-                []))
+                n.Id, n.DocumentId, n.ParentNodeId,
+                n.Title, n.Description,
+                n.NodeType, n.NodeType.ToString(),
+                n.Status, n.Status.ToString(),
+                n.OrderIndex, n.Level, n.WbsCode,
+                n.Color, n.DurationDays, n.AssignedTo,
+                n.PositionX, n.PositionY,
+                n.CreationTime, n.LastModificationTime, []))
             .ToList();
 
         var roots = BuildTree(flatDtos);
@@ -103,6 +96,8 @@ internal sealed class GetWbsDocumentByIdQueryHandler(
             doc.Version,
             doc.OwnerId,
             doc.TemplateId,
+            doc.IsPublished,
+            doc.IsTeacherContent,
             roots,
             doc.CreationTime,
             doc.LastModificationTime));
@@ -110,7 +105,6 @@ internal sealed class GetWbsDocumentByIdQueryHandler(
 
     private static List<WbsNodeDto> BuildTree(List<WbsNodeDto> flat)
     {
-        // Separate roots from children — never use null as a dictionary key
         var roots    = flat.Where(n => n.ParentNodeId is null)
                            .OrderBy(n => n.OrderIndex)
                            .ToList();

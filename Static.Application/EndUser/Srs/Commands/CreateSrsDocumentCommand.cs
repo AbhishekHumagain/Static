@@ -4,6 +4,7 @@ using Static.Application.Common.CurrentUserService;
 using Static.Domain.Entities.Srs;
 using Static.Domain.Enums;
 using Static.EntityFrameworkCore.Repository.Guid;
+using Static.Helper.Constants.EnumCollections;
 using Static.MediatR.Command;
 using Static.Results;
 
@@ -38,14 +39,16 @@ internal sealed class CreateSrsDocumentCommandHandler(
     {
         var document = new SrsDocument
         {
-            Id          = Guid.NewGuid(),
-            Title       = request.Title,
-            Description = request.Description,
-            Methodology = request.Methodology,
-            Version     = request.Version ?? "1.0",
-            OwnerId     = currentUser.UserId,
-            TemplateId  = request.TemplateId,
-            Status      = SrsDocumentStatus.Draft
+            Id               = Guid.NewGuid(),
+            Title            = request.Title,
+            Description      = request.Description,
+            Methodology      = request.Methodology,
+            Version          = request.Version ?? "1.0",
+            OwnerId          = currentUser.UserId,
+            TemplateId       = request.TemplateId,
+            Status           = SrsDocumentStatus.Draft,
+            IsTeacherContent = currentUser.IsUserRole(StaticRole.Teacher),
+            IsPublished      = false
         };
 
         // If a template was chosen, pre-populate sections from its definitions
