@@ -13,6 +13,8 @@ public sealed record SrsDocumentDto(
     string              Version,
     Guid                OwnerId,
     Guid?               TemplateId,
+    bool                IsPublished,
+    bool                IsTeacherContent,
     List<SrsSectionDto> Sections,
     DateTime            CreationTime,
     DateTime?           LastModificationTime);

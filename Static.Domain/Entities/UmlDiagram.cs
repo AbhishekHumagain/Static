@@ -21,4 +21,16 @@ public class UmlDiagram : BaseAuditableEntity
 
     /// <summary>Internal user ID (maps to Keycloak sub claim) of the owning user.</summary>
     public Guid OwnerId { get; set; }
+
+    /// <summary>
+    /// When true, this diagram is visible to all authenticated users (not just the owner).
+    /// Only meaningful for teacher-owned diagrams — students cannot publish.
+    /// </summary>
+    public bool IsPublished { get; set; } = false;
+
+    /// <summary>
+    /// True when the creator held the Teacher role at the time of creation.
+    /// Used together with <see cref="IsPublished"/> to determine student visibility.
+    /// </summary>
+    public bool IsTeacherContent { get; set; } = false;
 }

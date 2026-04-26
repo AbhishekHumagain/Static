@@ -1,6 +1,7 @@
 using Static.Application.Common.CurrentUserService;
 using Static.Domain.Entities;
 using Static.EntityFrameworkCore.Repository.Guid;
+using Static.Helper.Constants.EnumCollections;
 using Static.MediatR.Command;
 using Static.Results;
 
@@ -15,12 +16,14 @@ internal sealed class CreateUmlDiagramCommandHandler(
     {
         var diagram = new UmlDiagram
         {
-            Id          = Guid.NewGuid(),
-            Title       = request.Title,
-            Description = request.Description,
-            Content     = request.Content,
-            DiagramType = request.DiagramType,
-            OwnerId     = currentUser.UserId
+            Id               = Guid.NewGuid(),
+            Title            = request.Title,
+            Description      = request.Description,
+            Content          = request.Content,
+            DiagramType      = request.DiagramType,
+            OwnerId          = currentUser.UserId,
+            IsTeacherContent = currentUser.IsUserRole(StaticRole.Teacher),
+            IsPublished      = false
         };
 
         await diagramRepo.InsertAsync(diagram, cancellationToken);

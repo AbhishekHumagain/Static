@@ -8,7 +8,11 @@ using Static.Results;
 
 namespace Static.Application.EndUser.Srs.Queries;
 
-/// <summary>Returns all SRS documents owned by the authenticated user, ordered by most recently modified.</summary>
+/// <summary>
+/// Returns all SRS documents visible to the current user:
+///   • Documents the user owns (published or not).
+///   • Published documents created by a teacher (read-only for the viewer).
+/// </summary>
 public sealed record GetSrsDocumentsQuery : IQuery<List<SrsDocumentSummaryDto>>;
 
 internal sealed class GetSrsDocumentsQueryHandler(
@@ -22,7 +26,8 @@ internal sealed class GetSrsDocumentsQueryHandler(
         var userId = currentUser.UserId;
 
         var documents = await documentRepo.GetAll()
-            .Where(d => d.OwnerId == userId && !d.IsDeleted)
+            .Where(d => !d.IsDeleted &&
+                        (d.OwnerId == userId || (d.IsPublished && d.IsTeacherContent)))
             .OrderByDescending(d => d.LastModificationTime ?? d.CreationTime)
             .Select(d => new SrsDocumentSummaryDto(
                 d.Id,
@@ -35,6 +40,8 @@ internal sealed class GetSrsDocumentsQueryHandler(
                 d.Version,
                 d.OwnerId,
                 d.Sections.Count(s => !s.IsDeleted),
+                d.IsPublished,
+                d.IsTeacherContent,
                 d.CreationTime,
                 d.LastModificationTime))
             .ToListAsync(cancellationToken);

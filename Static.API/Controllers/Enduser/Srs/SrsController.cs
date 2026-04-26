@@ -265,6 +265,26 @@ public sealed class SrsController : ApiControllerBase
     }
 
     /// <summary>
+    /// Publish or un-publish an SRS document so all students can (or can no longer) see it.
+    /// Only the owner may call this, and only for teacher-created documents
+    /// (<c>isTeacherContent = true</c>). Students' documents cannot be published.
+    /// </summary>
+    [HttpPatch("documents/{id:guid}/visibility")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SetDocumentVisibility(
+        Guid id, [FromBody] SetVisibilityRequest request, CancellationToken ct)
+    {
+        var result = await Mediator.Send(new SetSrsDocumentVisibilityCommand(id, request.IsPublished), ct);
+        return result.Match<IActionResult>(
+            ()    => Ok(new { id, request.IsPublished }),
+            error => Problem(detail: error.Message, statusCode: (int)error.Code));
+    }
+
+    /// <summary>
     /// Batch-reorder sections within a document.
     /// Send a list of <c>{ sectionId, newOrderIndex }</c> pairs — only the sections
     /// in the list are updated; others are untouched.
@@ -326,3 +346,6 @@ public sealed record ReorderSectionsRequest(
 public sealed record SectionOrderEntry(
     Guid SectionId,
     int  NewOrderIndex);
+
+/// <summary>Payload for publish / un-publish.</summary>
+public sealed record SetVisibilityRequest(bool IsPublished);
