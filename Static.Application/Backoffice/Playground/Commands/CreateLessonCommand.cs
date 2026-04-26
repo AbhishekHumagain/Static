@@ -9,7 +9,7 @@ public sealed record CreateLessonCommand(
     string Description,
     LessonCategory Category,
     int OrderIndex,
-    bool IsPublished = true) : ICommand<Guid>;
+    bool IsPublished = false) : ICommand<Guid>;
 
 public sealed class CreateLessonCommandValidator : AbstractValidator<CreateLessonCommand>
 {

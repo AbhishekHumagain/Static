@@ -13,5 +13,7 @@ public sealed record SrsDocumentSummaryDto(
     string            Version,
     Guid              OwnerId,
     int               SectionCount,
+    bool              IsPublished,
+    bool              IsTeacherContent,
     DateTime          CreationTime,
     DateTime?         LastModificationTime);

@@ -154,6 +154,26 @@ public sealed class UmlController : ApiControllerBase
     }
 
     /// <summary>
+    /// Publish or un-publish a UML diagram so all students can (or can no longer) see it.
+    /// Only the owner may call this, and only for teacher-created diagrams
+    /// (<c>isTeacherContent = true</c>). Students' diagrams cannot be published.
+    /// </summary>
+    [HttpPatch("diagrams/{id:guid}/visibility")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SetDiagramVisibility(
+        Guid id, [FromBody] SetDiagramVisibilityRequest request, CancellationToken ct)
+    {
+        var result = await Mediator.Send(new SetUmlDiagramVisibilityCommand(id, request.IsPublished), ct);
+        return result.Match<IActionResult>(
+            ()    => Ok(new { id, request.IsPublished }),
+            error => Problem(detail: error.Message, statusCode: (int)error.Code));
+    }
+
+    /// <summary>
     /// Render a saved diagram to SVG on demand.
     /// Returns SVG identical to <c>POST /api/uml/render</c> but uses the stored content.
     /// Only the owner can render it.
@@ -191,3 +211,6 @@ public sealed record UpdateDiagramRequest(
     string? Description,
     string  Content,
     string  DiagramType);
+
+/// <summary>Payload for publish / un-publish.</summary>
+public sealed record SetDiagramVisibilityRequest(bool IsPublished);

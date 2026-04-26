@@ -9,7 +9,8 @@ public class Lesson : BaseAuditableEntity
     public string Description { get; set; } = string.Empty;
     public LessonCategory Category { get; set; }
     public int OrderIndex { get; set; }
-    public bool IsPublished { get; set; } = true;
+    /// <summary>Must be explicitly set to true by a teacher before students can see this lesson.</summary>
+    public bool IsPublished { get; set; } = false;
 
     public ICollection<CodeExample> CodeExamples { get; set; } = [];
 }
