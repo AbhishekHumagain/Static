@@ -127,6 +127,23 @@ public sealed class PlaygroundAdminController : ApiControllerBase
             ()    => NoContent(),
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
     }
+
+    /// <summary>
+    /// Soft-delete a code example.
+    /// Accessible by: Teacher, SuperAdmin.
+    /// </summary>
+    [HttpDelete("examples/{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteCodeExample(Guid id, CancellationToken ct)
+    {
+        var result = await Mediator.Send(new DeleteCodeExampleCommand(id), ct);
+        return result.Match<IActionResult>(
+            ()    => NoContent(),
+            error => Problem(detail: error.Message, statusCode: (int)error.Code));
+    }
 }
 
 /// <summary>Payload for publish / un-publish a lesson.</summary>
