@@ -1,0 +1,18 @@
+using Static.Domain.Enums;
+
+namespace Static.Application.EndUser.Wbs.Dtos;
+
+/// <summary>Lightweight document summary — no node content. Used in list views.</summary>
+public sealed record WbsDocumentSummaryDto(
+    Guid              Id,
+    string            Title,
+    string            Description,
+    WbsMethodology    Methodology,
+    string            MethodologyName,
+    WbsDocumentStatus Status,
+    string            StatusName,
+    string            Version,
+    int               NodeCount,
+    Guid?             TemplateId,
+    DateTime          CreationTime,
+    DateTime?         LastModificationTime);

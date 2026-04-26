@@ -3,6 +3,7 @@ using Static.Application.Common.Interfaces;
 using Static.Domain.Entities;
 using Static.Domain.Entities.Playground;
 using Static.Domain.Entities.Srs;
+using Static.Domain.Entities.Wbs;
 using Static.EntityFrameworkCore.Extensions;
 using Static.Infrastructure.Common;
 using MediatR;
@@ -33,6 +34,12 @@ public class StaticDbContext(
     public DbSet<SrsDocument> SrsDocument => Set<SrsDocument>();
     public DbSet<SrsSection> SrsSection => Set<SrsSection>();
 
+    // ── WBS Planner ───────────────────────────────────────────────────────────
+    public DbSet<WbsTemplate> WbsTemplate => Set<WbsTemplate>();
+    public DbSet<WbsTemplateNode> WbsTemplateNode => Set<WbsTemplateNode>();
+    public DbSet<WbsDocument> WbsDocument => Set<WbsDocument>();
+    public DbSet<WbsNode> WbsNode => Set<WbsNode>();
+
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -57,6 +64,33 @@ public class StaticDbContext(
                .WithOne(s => s.Document)
                .HasForeignKey(s => s.DocumentId)
                .OnDelete(DeleteBehavior.Cascade);
+
+        // WBS relationships
+        builder.Entity<WbsTemplate>()
+               .HasMany(t => t.Nodes)
+               .WithOne(n => n.Template)
+               .HasForeignKey(n => n.TemplateId)
+               .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<WbsTemplateNode>()
+               .HasOne<WbsTemplateNode>()
+               .WithMany()
+               .HasForeignKey(n => n.ParentNodeId)
+               .OnDelete(DeleteBehavior.Restrict)
+               .IsRequired(false);
+
+        builder.Entity<WbsDocument>()
+               .HasMany(d => d.Nodes)
+               .WithOne(n => n.Document)
+               .HasForeignKey(n => n.DocumentId)
+               .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<WbsNode>()
+               .HasOne<WbsNode>()
+               .WithMany()
+               .HasForeignKey(n => n.ParentNodeId)
+               .OnDelete(DeleteBehavior.Restrict)
+               .IsRequired(false);
 
         builder.ApplySoftDeleteQueryFilter();
     }
