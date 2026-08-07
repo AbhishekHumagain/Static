@@ -60,6 +60,24 @@
       }
     ]
   },
+  "users": [
+    {
+      "username": "superadmin",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "superadmin@orion.local",
+      "firstName": "Super",
+      "lastName": "Admin",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Admin@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["SuperAdmin", "default-roles-static"]
+    }
+  ],
   "clients": [
     {
       "clientId": "static-client",
