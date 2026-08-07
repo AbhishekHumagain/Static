@@ -15,6 +15,7 @@ using Static.UserSession.CurrentUser;
 using Static.UserSession.CurrentUser.Guid;
 using Microsoft.Extensions.DependencyInjection;
 using Static.Application.Common.Behaviours;
+using Static.Application.Common.UserSync;
 
 namespace Static.Application;
 
@@ -47,6 +48,8 @@ public static class ConfigureServices
         services.AddGuidBasedCurrentUserService();
         
         services.AddCacheKeyGenerator();
+
+        services.AddUserSyncService();
 
         return services;
     }

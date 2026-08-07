@@ -1,3 +1,4 @@
+using Static.Application.Common.UserSync;
 using Static.Identity.Models;
 using Static.Identity.Services;
 using Static.MediatR.Command;
@@ -5,7 +6,9 @@ using Static.Results;
 
 namespace Static.Application.EndUser.Auth.Commands;
 
-internal sealed class ExchangeCodeCommandHandler(IKeycloakService keycloakService)
+internal sealed class ExchangeCodeCommandHandler(
+    IKeycloakService keycloakService,
+    IUserSyncService userSync)
     : ICommandHandler<ExchangeCodeCommand, TokenResponse>
 {
     public async Task<Result<TokenResponse>> Handle(ExchangeCodeCommand request, CancellationToken cancellationToken)
@@ -14,6 +17,10 @@ internal sealed class ExchangeCodeCommandHandler(IKeycloakService keycloakServic
         {
             var token = await keycloakService.ExchangeCodeAsync(
                 request.Code, request.RedirectUri, cancellationToken);
+
+            // Social (Google) sign-ups never hit the registration API, so mirror the
+            // user into the local store here on first sign-in.
+            await userSync.SyncFromAccessTokenAsync(token.AccessToken, cancellationToken);
 
             return Result<TokenResponse>.From(token);
         }
