@@ -63,9 +63,6 @@ public static class StaticConstants
     public static readonly string BizEnv = Environment.GetEnvironmentVariable("BIZ_ENV") ?? string.Empty;
     public static readonly string DeploymentEnv = Environment.GetEnvironmentVariable("DEPLOYMENT_ENV") ?? string.Empty;
 
-    public const string UserSourceForCoupon = "Coupon";
-    public const string UserSourceForGeneral = "My Second Teacher";
-    public const string UserSourceForClassCode = "ClassCode";
 
     public static readonly bool IsNotProduction =
         new string[] { "development", "staging", "testing" }.Contains(DeploymentEnv);
@@ -747,21 +744,13 @@ public static class StaticConstants
 
     public enum UserMode
     {
-        FullVersion = 0,
-        LiteVersion = 1,
-        MOEVersion = 2,
+        FullVersion = 0
     }
 
     public static readonly string[] UserRoles = Enum.GetNames<StaticRole>();
 
-    public static readonly StaticRole[] AdminRoles = [StaticRole.SuperAdmin, StaticRole.BoLiteAdmin, StaticRole.BoAdmin];
-
-    public enum UserType
-    {
-        B2B = 1,
-        B2C = 2
-    }
-
+    public static readonly StaticRole[] AdminRoles = [StaticRole.SuperAdmin];
+    
     #endregion
 
     #region UserTestPaperLog

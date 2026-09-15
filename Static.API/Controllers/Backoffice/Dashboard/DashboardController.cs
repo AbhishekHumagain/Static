@@ -46,6 +46,7 @@ public sealed class DashboardController : ApiBoControllerBase
     {
         var result = await Mediator.Send(new GetRecentActivitiesQuery(page, size), ct);
 
+        // return Ok(result);
         return result.Match<IActionResult>(
             activities => Ok(new { data = activities, page, size, count = activities.Count }),
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
