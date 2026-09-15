@@ -21,10 +21,7 @@ internal sealed class UserSyncService(
     // Priority order used when a token carries more than one recognised app role.
     private static readonly StaticRole[] RolePriority =
     [
-        StaticRole.SuperAdmin, StaticRole.BoAdmin, StaticRole.BoLiteAdmin,
-        StaticRole.HqLeader, StaticRole.SchoolLeader, StaticRole.Teacher,
-        StaticRole.ApTutor, StaticRole.Csr, StaticRole.OnBoarder,
-        StaticRole.PublisherAdmin, StaticRole.Parent, StaticRole.Student
+        StaticRole.SuperAdmin, StaticRole.Teacher, StaticRole.Student
     ];
 
     public async Task SyncFromAccessTokenAsync(string accessToken, CancellationToken cancellationToken = default)
