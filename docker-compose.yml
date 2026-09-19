@@ -119,6 +119,8 @@ services:
       Keycloak__BaseUrl: http://keycloak:8080
       # PlantUML server — internal Docker network name
       PlantUml__BaseUrl: http://plantuml-server:8080
+      # Listen on the same port that is published below (the shared .env says 8080)
+      Kestrel__Endpoints__http__Url: http://0.0.0.0:5200
     ports:
       - "5200:5200"
 

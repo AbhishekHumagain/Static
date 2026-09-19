@@ -13,5 +13,12 @@ public class CodeExample : BaseAuditableEntity
     public int OrderIndex { get; set; }
     public bool IsEditable { get; set; } = true;
 
+    /// <summary>
+    /// JSON array of guided walkthrough steps (jsonb):
+    /// [{ "line": int, "title": string, "explanation": string, "predict": string?,
+    ///    "answer": string?, "output": string?, "variables": [{ "name": string, "value": string }] }]
+    /// </summary>
+    public string WalkthroughSteps { get; set; } = "[]";
+
     public Lesson Lesson { get; set; } = null!;
 }

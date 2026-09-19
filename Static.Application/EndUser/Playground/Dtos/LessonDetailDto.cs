@@ -9,4 +9,10 @@ public sealed record LessonDetailDto(
     LessonCategory Category,
     string CategoryName,
     int OrderIndex,
-    List<CodeExampleDto> CodeExamples);
+    string Difficulty,
+    int EstimatedMinutes,
+    bool IsPublished,
+    List<CodeExampleDto> CodeExamples,
+    List<ContentBlockDto> ContentBlocks,
+    List<ChallengeDto> Challenges,
+    List<QuizQuestionDto> QuizQuestions);

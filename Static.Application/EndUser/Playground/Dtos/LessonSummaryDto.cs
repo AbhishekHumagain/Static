@@ -9,4 +9,7 @@ public sealed record LessonSummaryDto(
     LessonCategory Category,
     string CategoryName,
     int OrderIndex,
-    int ExampleCount);
+    int ExampleCount,
+    string Difficulty,
+    int EstimatedMinutes,
+    bool IsPublished);

@@ -13,8 +13,10 @@ internal sealed class GetLessonsQueryHandler(IGenericRepository<Lesson> lessonRe
     public async Task<Result<List<LessonSummaryDto>>> Handle(
         GetLessonsQuery request, CancellationToken cancellationToken)
     {
-        var query = lessonRepo.GetAll()
-            .Where(l => l.IsPublished);
+        var query = lessonRepo.GetAllNoTracking();
+
+        if (!request.IncludeUnpublished)
+            query = query.Where(l => l.IsPublished);
 
         if (request.Category.HasValue)
             query = query.Where(l => l.Category == request.Category.Value);
@@ -29,7 +31,10 @@ internal sealed class GetLessonsQueryHandler(IGenericRepository<Lesson> lessonRe
                 l.Category,
                 l.Category.ToString(),
                 l.OrderIndex,
-                l.CodeExamples.Count(e => !e.IsDeleted)))
+                l.CodeExamples.Count(e => !e.IsDeleted),
+                l.Difficulty,
+                l.EstimatedMinutes,
+                l.IsPublished))
             .ToListAsync(cancellationToken);
 
         return Result<List<LessonSummaryDto>>.From(lessons);
