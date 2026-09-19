@@ -124,6 +124,10 @@ namespace Static.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("WalkthroughSteps")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
                     b.HasKey("Id");
 
                     b.HasIndex("IsDeleted")
@@ -133,6 +137,85 @@ namespace Static.Infrastructure.Migrations
                     b.HasIndex("LessonId");
 
                     b.ToTable("CodeExample");
+                });
+
+            modelBuilder.Entity("Static.Domain.Entities.Playground.CodingChallenge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<Guid?>("CreatorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("DeleterUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletionTime")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Difficulty")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Hints")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Instructions")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime?>("LastModificationTime")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<Guid?>("LastModifierUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("LessonId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("OrderIndex")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SolutionCode")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("StarterCode")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TestCases")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted")
+                        .HasDatabaseName("IX_CodingChallenge_IsNotDeleted")
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    b.HasIndex("LessonId");
+
+                    b.ToTable("CodingChallenge");
                 });
 
             modelBuilder.Entity("Static.Domain.Entities.Playground.Lesson", b =>
@@ -160,6 +243,14 @@ namespace Static.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Difficulty")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int>("EstimatedMinutes")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
@@ -186,6 +277,126 @@ namespace Static.Infrastructure.Migrations
                         .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("Lesson");
+                });
+
+            modelBuilder.Entity("Static.Domain.Entities.Playground.LessonContentBlock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("BlockType")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<Guid?>("CreatorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid?>("DeleterUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletionTime")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LastModificationTime")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<Guid?>("LastModifierUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("LessonId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("OrderIndex")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Step")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted")
+                        .HasDatabaseName("IX_LessonContentBlock_IsNotDeleted")
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    b.HasIndex("LessonId", "Step", "OrderIndex");
+
+                    b.ToTable("LessonContentBlock");
+                });
+
+            modelBuilder.Entity("Static.Domain.Entities.Playground.QuizQuestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CodeSnippet")
+                        .HasColumnType("text");
+
+                    b.Property<int>("CorrectOptionIndex")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<Guid?>("CreatorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("DeleterUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletionTime")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Explanation")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LastModificationTime")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<Guid?>("LastModifierUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("LessonId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Options")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("OrderIndex")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Question")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted")
+                        .HasDatabaseName("IX_QuizQuestion_IsNotDeleted")
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    b.HasIndex("LessonId");
+
+                    b.ToTable("QuizQuestion");
                 });
 
             modelBuilder.Entity("Static.Domain.Entities.Srs.SrsDocument", b =>
@@ -996,6 +1207,39 @@ namespace Static.Infrastructure.Migrations
                     b.Navigation("Lesson");
                 });
 
+            modelBuilder.Entity("Static.Domain.Entities.Playground.CodingChallenge", b =>
+                {
+                    b.HasOne("Static.Domain.Entities.Playground.Lesson", "Lesson")
+                        .WithMany("Challenges")
+                        .HasForeignKey("LessonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Lesson");
+                });
+
+            modelBuilder.Entity("Static.Domain.Entities.Playground.LessonContentBlock", b =>
+                {
+                    b.HasOne("Static.Domain.Entities.Playground.Lesson", "Lesson")
+                        .WithMany("ContentBlocks")
+                        .HasForeignKey("LessonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Lesson");
+                });
+
+            modelBuilder.Entity("Static.Domain.Entities.Playground.QuizQuestion", b =>
+                {
+                    b.HasOne("Static.Domain.Entities.Playground.Lesson", "Lesson")
+                        .WithMany("QuizQuestions")
+                        .HasForeignKey("LessonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Lesson");
+                });
+
             modelBuilder.Entity("Static.Domain.Entities.Srs.SrsSection", b =>
                 {
                     b.HasOne("Static.Domain.Entities.Srs.SrsDocument", "Document")
@@ -1083,7 +1327,13 @@ namespace Static.Infrastructure.Migrations
 
             modelBuilder.Entity("Static.Domain.Entities.Playground.Lesson", b =>
                 {
+                    b.Navigation("Challenges");
+
                     b.Navigation("CodeExamples");
+
+                    b.Navigation("ContentBlocks");
+
+                    b.Navigation("QuizQuestions");
                 });
 
             modelBuilder.Entity("Static.Domain.Entities.Srs.SrsDocument", b =>

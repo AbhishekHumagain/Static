@@ -11,6 +11,18 @@ internal static class PlaygroundErrors
     public static readonly Error CodeExampleNotFound =
         new(HttpStatusCode.NotFound, "Code example not found.");
 
+    public static readonly Error ContentBlockNotFound =
+        new(HttpStatusCode.NotFound, "Content block not found.");
+
+    public static readonly Error ChallengeNotFound =
+        new(HttpStatusCode.NotFound, "Challenge not found.");
+
+    public static readonly Error QuizQuestionNotFound =
+        new(HttpStatusCode.NotFound, "Quiz question not found.");
+
+    public static readonly Error InvalidQuizOption =
+        new(HttpStatusCode.BadRequest, "Selected option is out of range.");
+
     public static readonly Error ExecutionFailed =
         new(HttpStatusCode.BadGateway, "Code execution service is unavailable. Please try again.");
 

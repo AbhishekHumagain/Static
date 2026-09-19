@@ -3,6 +3,7 @@ using Static.Results;
 using Static.UserSession.CurrentUser.Service;
 using MediatR;
 using Microsoft.Extensions.Logging;
+using Static.MediatR.Command;
 using Static.MediatR.Query;
 using System.Diagnostics.CodeAnalysis;
 
@@ -20,8 +21,7 @@ public abstract class UnitOfWorkBehavior<TRequest, TResponse>(
         RequestHandlerDelegate<TResponse> next,
         CancellationToken cancellationToken)
     {
-        var isQuery = request is IBaseQuery;
-        if (isQuery) return await next();
+        if (request is IBaseQuery or INonTransactionalCommand) return await next();
 
         using var transactionScope = GlobalTransactionFactory.CreateAsyncScope();
 

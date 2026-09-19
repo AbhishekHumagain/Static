@@ -9,12 +9,15 @@ public sealed class PlaygroundSeeder(StaticDbContext db) : ISeeder
 {
     public async Task SeedAsync()
     {
-        if (await db.Lesson.AnyAsync())
-            return;
+        if (!await db.Lesson.AnyAsync())
+        {
+            var lessons = BuildLessons();
+            await db.Lesson.AddRangeAsync(lessons);
+            await db.SaveChangesAsync();
+        }
 
-        var lessons = BuildLessons();
-        await db.Lesson.AddRangeAsync(lessons);
-        await db.SaveChangesAsync();
+        // Concept / Visualize blocks, walkthroughs, challenges and quizzes for the lessons above.
+        await PlaygroundLessonContentSeed.ApplyAsync(db);
     }
 
     // ── Lessons ───────────────────────────────────────────────────────────────
