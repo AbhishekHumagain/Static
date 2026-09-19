@@ -1,8 +1,10 @@
 using System.Text;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using Static.Application.Common.CurrentUserService;
 using Static.Application.Common.Interfaces;
 using Static.Application.EndUser.Playground.Dtos;
+using Static.Application.EndUser.Playground.Progress;
 using Static.Domain.Entities.Playground;
 using Static.EntityFrameworkCore.Repository.Guid;
 using Static.MediatR.Command;
@@ -13,7 +15,8 @@ namespace Static.Application.EndUser.Playground.Commands;
 /// <summary>
 /// Grades a student's "Try It" code: for each test case the student's code is executed
 /// (with its own prints silenced), then the test snippet runs and its stdout is compared
-/// with the expected output. Nothing is persisted.
+/// with the expected output. When every test passes, the challenge is recorded in the
+/// user's lesson progress.
 /// <paramref name="IncludeUnpublished"/> lets teachers test challenges in draft lessons.
 /// </summary>
 public sealed record GradeChallengeCommand(
@@ -34,6 +37,8 @@ internal sealed record TestCaseDefinition(string Name, string Code, string Expec
 
 internal sealed class GradeChallengeCommandHandler(
     IGenericRepository<CodingChallenge> challengeRepo,
+    IGenericRepository<LessonProgress> progressRepo,
+    ICurrentUserService currentUser,
     ICodeExecutionService executionService)
     : ICommandHandler<GradeChallengeCommand, ChallengeRunResultDto>
 {
@@ -79,9 +84,23 @@ internal sealed class GradeChallengeCommandHandler(
             return PlaygroundErrors.ExecutionFailed;
         }
 
-        var passed = results.Count(r => r.Passed);
+        var passed    = results.Count(r => r.Passed);
+        var allPassed = results.Count > 0 && passed == results.Count;
+
+        if (allPassed)
+        {
+            var progress = await LessonProgressState.GetOrCreateAsync(
+                progressRepo, currentUser.UserId, challenge.LessonId, cancellationToken);
+            var done = LessonProgressState.ChallengesPassed(progress);
+            if (done.Add(challenge.Id))
+            {
+                LessonProgressState.SetChallengesPassed(progress, done);
+                LessonProgressState.MarkChanged(progressRepo, progress);
+            }
+        }
+
         return Result<ChallengeRunResultDto>.From(new ChallengeRunResultDto(
-            results.Count > 0 && passed == results.Count,
+            allPassed,
             passed,
             results.Count,
             results));

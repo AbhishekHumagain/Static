@@ -29,6 +29,7 @@ public class StaticDbContext(
     public DbSet<LessonContentBlock> LessonContentBlock => Set<LessonContentBlock>();
     public DbSet<CodingChallenge> CodingChallenge => Set<CodingChallenge>();
     public DbSet<QuizQuestion> QuizQuestion => Set<QuizQuestion>();
+    public DbSet<LessonProgress> LessonProgress => Set<LessonProgress>();
     public DbSet<UmlDiagram> UmlDiagram => Set<UmlDiagram>();
 
     // ── SRS Editor ────────────────────────────────────────────────────────────
@@ -89,6 +90,20 @@ public class StaticDbContext(
             b.Property(x => x.Options).HasColumnType("jsonb");
             b.HasOne(x => x.Lesson)
              .WithMany(l => l.QuizQuestions)
+             .HasForeignKey(x => x.LessonId)
+             .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<LessonProgress>(b =>
+        {
+            b.Property(x => x.VisitedSteps).HasColumnType("jsonb");
+            b.Property(x => x.QuizAnswers).HasColumnType("jsonb");
+            b.Property(x => x.ChallengesPassed).HasColumnType("jsonb");
+            b.HasIndex(x => new { x.UserId, x.LessonId })
+             .IsUnique()
+             .HasFilter("\"IsDeleted\" = false");
+            b.HasOne(x => x.Lesson)
+             .WithMany()
              .HasForeignKey(x => x.LessonId)
              .OnDelete(DeleteBehavior.Cascade);
         });
