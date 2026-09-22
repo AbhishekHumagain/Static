@@ -18,7 +18,9 @@ internal sealed class CreateLessonCommandHandler(IGenericRepository<Lesson> less
             Description = request.Description,
             Category = request.Category,
             OrderIndex = request.OrderIndex,
-            IsPublished = request.IsPublished
+            IsPublished = request.IsPublished,
+            Difficulty = request.Difficulty,
+            EstimatedMinutes = request.EstimatedMinutes
         };
 
         await lessonRepo.InsertAsync(lesson, cancellationToken);

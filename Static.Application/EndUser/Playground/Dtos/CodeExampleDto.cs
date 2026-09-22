@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Static.Application.EndUser.Playground.Dtos;
 
 public sealed record CodeExampleDto(
@@ -9,4 +11,5 @@ public sealed record CodeExampleDto(
     string Language,
     string? ExpectedOutput,
     int OrderIndex,
-    bool IsEditable);
+    bool IsEditable,
+    JsonElement WalkthroughSteps);

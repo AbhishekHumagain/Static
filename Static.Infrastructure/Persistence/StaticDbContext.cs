@@ -26,6 +26,10 @@ public class StaticDbContext(
     public DbSet<UserLoginAttempt> UserLoginAttempt => Set<UserLoginAttempt>();
     public DbSet<Lesson> Lesson => Set<Lesson>();
     public DbSet<CodeExample> CodeExample => Set<CodeExample>();
+    public DbSet<LessonContentBlock> LessonContentBlock => Set<LessonContentBlock>();
+    public DbSet<CodingChallenge> CodingChallenge => Set<CodingChallenge>();
+    public DbSet<QuizQuestion> QuizQuestion => Set<QuizQuestion>();
+    public DbSet<LessonProgress> LessonProgress => Set<LessonProgress>();
     public DbSet<UmlDiagram> UmlDiagram => Set<UmlDiagram>();
 
     // ── SRS Editor ────────────────────────────────────────────────────────────
@@ -51,6 +55,62 @@ public class StaticDbContext(
         builder.Entity<User>()
                .HasIndex(d => d.NickName)
                .IsUnique();
+
+        // Playground — JSON payloads are stored as jsonb
+        builder.Entity<CodeExample>()
+               .Property(e => e.WalkthroughSteps)
+               .HasColumnType("jsonb");
+
+        builder.Entity<LessonContentBlock>(b =>
+        {
+            b.Property(x => x.Data).HasColumnType("jsonb");
+            b.Property(x => x.Title).HasMaxLength(200);
+            b.HasIndex(x => new { x.LessonId, x.Step, x.OrderIndex });
+            b.HasOne(x => x.Lesson)
+             .WithMany(l => l.ContentBlocks)
+             .HasForeignKey(x => x.LessonId)
+             .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<CodingChallenge>(b =>
+        {
+            b.Property(x => x.Hints).HasColumnType("jsonb");
+            b.Property(x => x.TestCases).HasColumnType("jsonb");
+            b.Property(x => x.Title).HasMaxLength(200);
+            b.Property(x => x.Difficulty).HasMaxLength(50);
+            b.Property(x => x.Language).HasMaxLength(50);
+            b.HasOne(x => x.Lesson)
+             .WithMany(l => l.Challenges)
+             .HasForeignKey(x => x.LessonId)
+             .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<QuizQuestion>(b =>
+        {
+            b.Property(x => x.Options).HasColumnType("jsonb");
+            b.HasOne(x => x.Lesson)
+             .WithMany(l => l.QuizQuestions)
+             .HasForeignKey(x => x.LessonId)
+             .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<LessonProgress>(b =>
+        {
+            b.Property(x => x.VisitedSteps).HasColumnType("jsonb");
+            b.Property(x => x.QuizAnswers).HasColumnType("jsonb");
+            b.Property(x => x.ChallengesPassed).HasColumnType("jsonb");
+            b.HasIndex(x => new { x.UserId, x.LessonId })
+             .IsUnique()
+             .HasFilter("\"IsDeleted\" = false");
+            b.HasOne(x => x.Lesson)
+             .WithMany()
+             .HasForeignKey(x => x.LessonId)
+             .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Lesson>()
+               .Property(l => l.Difficulty)
+               .HasMaxLength(50);
 
         // SRS relationships
         builder.Entity<SrsTemplate>()

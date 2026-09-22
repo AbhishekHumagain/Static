@@ -9,7 +9,9 @@ public sealed record CreateLessonCommand(
     string Description,
     LessonCategory Category,
     int OrderIndex,
-    bool IsPublished = false) : ICommand<Guid>;
+    bool IsPublished = false,
+    string Difficulty = "Beginner",
+    int EstimatedMinutes = 10) : ICommand<Guid>;
 
 public sealed class CreateLessonCommandValidator : AbstractValidator<CreateLessonCommand>
 {
@@ -19,5 +21,7 @@ public sealed class CreateLessonCommandValidator : AbstractValidator<CreateLesso
         RuleFor(x => x.Description).NotEmpty().MaximumLength(1000);
         RuleFor(x => x.Category).IsInEnum();
         RuleFor(x => x.OrderIndex).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.Difficulty).NotEmpty().MaximumLength(50);
+        RuleFor(x => x.EstimatedMinutes).InclusiveBetween(1, 600);
     }
 }

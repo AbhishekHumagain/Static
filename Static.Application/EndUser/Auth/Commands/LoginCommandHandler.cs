@@ -1,4 +1,4 @@
-using Static.Application.Common.UserSync;
+using MediatR;
 using Static.Identity.Models;
 using Static.Identity.Services;
 using Static.MediatR.Command;
@@ -8,7 +8,7 @@ namespace Static.Application.EndUser.Auth.Commands;
 
 internal sealed class LoginCommandHandler(
     IKeycloakService keycloakService,
-    IUserSyncService userSync)
+    ISender sender)
     : ICommandHandler<LoginCommand, TokenResponse>
 {
     public async Task<Result<TokenResponse>> Handle(LoginCommand request, CancellationToken cancellationToken)
@@ -19,7 +19,7 @@ internal sealed class LoginCommandHandler(
 
             // Mirror the authenticated user into the local store (self-healing sync,
             // independent of how the account was originally created).
-            await userSync.SyncFromAccessTokenAsync(token.AccessToken, cancellationToken);
+            await sender.Send(new SyncUserCommand(token.AccessToken), cancellationToken);
 
             return Result<TokenResponse>.From(token);
         }

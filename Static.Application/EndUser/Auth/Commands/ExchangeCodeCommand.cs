@@ -9,7 +9,7 @@ namespace Static.Application.EndUser.Auth.Commands;
 /// for a set of Keycloak tokens: <c>access_token</c>, <c>refresh_token</c>, <c>id_token</c>.
 /// <c>RedirectUri</c> must exactly match the value passed to <c>GetGoogleAuthUrlQuery</c>.
 /// </summary>
-public sealed record ExchangeCodeCommand(string Code, string RedirectUri) : ICommand<TokenResponse>;
+public sealed record ExchangeCodeCommand(string Code, string RedirectUri) : ICommand<TokenResponse>, INonTransactionalCommand;
 
 public sealed class ExchangeCodeCommandValidator : AbstractValidator<ExchangeCodeCommand>
 {

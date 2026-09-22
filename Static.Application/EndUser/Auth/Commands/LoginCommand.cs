@@ -4,8 +4,12 @@ using Static.MediatR.Command;
 
 namespace Static.Application.EndUser.Auth.Commands;
 
-/// <summary>Authenticates a user with username and password via Keycloak.</summary>
-public sealed record LoginCommand(string Username, string Password) : ICommand<TokenResponse>;
+/// <summary>
+/// Authenticates a user with username and password via Keycloak.
+/// Runs outside the unit-of-work transaction so a slow Keycloak response can't abort it;
+/// the local user sync happens in its own <see cref="SyncUserCommand"/>.
+/// </summary>
+public sealed record LoginCommand(string Username, string Password) : ICommand<TokenResponse>, INonTransactionalCommand;
 
 public sealed class LoginCommandValidator : AbstractValidator<LoginCommand>
 {
