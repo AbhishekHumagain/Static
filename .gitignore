@@ -278,7 +278,11 @@ paket-files/
 
 *.DS_Store
 /Static.API/.env
-
+**/.env
+**/.env.*
+!**/.env.example
+.github/
+.gitlab-ci.yml
 
 appsettings*.json
 !appsettings.example.json
