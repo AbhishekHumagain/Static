@@ -42,4 +42,39 @@ jobs:
           tags: |
             ghcr.io/abhishekhumagain/static-api:latest
             ghcr.io/abhishekhumagain/static-api:${{ github.sha }}
+  deploy:
+    name: Deploy to Hostinger
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    environment: production
+    
+    if: github.ref == 'refs/heads/main'
 
+    concurrency:
+      group: static-api-production
+      cancel-in-progress: false
+
+    steps:
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_KEY }}
+          SSH_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$SSH_HOST_KEY" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Deploy Static API
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          IMAGE: ghcr.io/abhishekhumagain/static-api:${{ github.sha }}
+        run: |
+          ssh -i ~/.ssh/id_ed25519 \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            "$VPS_USER@$VPS_HOST" \
+            "/docker/static/deploy-api.sh '$IMAGE'"
