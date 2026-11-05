@@ -281,7 +281,6 @@ paket-files/
 **/.env
 **/.env.*
 !**/.env.example
-.github/
 .gitlab-ci.yml
 
 appsettings*.json
