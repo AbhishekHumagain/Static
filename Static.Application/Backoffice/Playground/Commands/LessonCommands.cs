@@ -17,7 +17,8 @@ public sealed record UpdateLessonCommand(
     string Description,
     string Difficulty,
     int EstimatedMinutes,
-    int OrderIndex) : ICommand;
+    int OrderIndex,
+    string? GroupName = null) : ICommand;
 
 public sealed class UpdateLessonCommandValidator : AbstractValidator<UpdateLessonCommand>
 {
@@ -29,6 +30,7 @@ public sealed class UpdateLessonCommandValidator : AbstractValidator<UpdateLesso
         RuleFor(x => x.Difficulty).NotEmpty().MaximumLength(50);
         RuleFor(x => x.EstimatedMinutes).InclusiveBetween(1, 600);
         RuleFor(x => x.OrderIndex).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.GroupName).MaximumLength(100);
     }
 }
 
@@ -48,6 +50,7 @@ internal sealed class UpdateLessonCommandHandler(IGenericRepository<Lesson> less
         lesson.Difficulty       = request.Difficulty;
         lesson.EstimatedMinutes = request.EstimatedMinutes;
         lesson.OrderIndex       = request.OrderIndex;
+        lesson.GroupName        = string.IsNullOrWhiteSpace(request.GroupName) ? null : request.GroupName;
 
         lessonRepo.Update(lesson);
         return Result.Success();

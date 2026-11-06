@@ -11,7 +11,8 @@ public sealed record CreateLessonCommand(
     int OrderIndex,
     bool IsPublished = false,
     string Difficulty = "Beginner",
-    int EstimatedMinutes = 10) : ICommand<Guid>;
+    int EstimatedMinutes = 10,
+    string? GroupName = null) : ICommand<Guid>;
 
 public sealed class CreateLessonCommandValidator : AbstractValidator<CreateLessonCommand>
 {
@@ -23,5 +24,6 @@ public sealed class CreateLessonCommandValidator : AbstractValidator<CreateLesso
         RuleFor(x => x.OrderIndex).GreaterThanOrEqualTo(0);
         RuleFor(x => x.Difficulty).NotEmpty().MaximumLength(50);
         RuleFor(x => x.EstimatedMinutes).InclusiveBetween(1, 600);
+        RuleFor(x => x.GroupName).MaximumLength(100);
     }
 }
