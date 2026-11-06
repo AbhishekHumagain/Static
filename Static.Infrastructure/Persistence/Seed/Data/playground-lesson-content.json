@@ -4088,6 +4088,961 @@
           "explanation": "n add-ons would need up to 2ⁿ subclasses."
         }
       ]
+    },
+    {
+      "title": "Meaningful Names",
+      "category": "CleanCode",
+      "difficulty": "Beginner",
+      "estimatedMinutes": 10,
+      "description": "Names that say what something is for, so the code stops needing a translator.",
+      "orderIndex": 1,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Intention-revealing name",
+            "text": "A name that answers **why it exists, what it does and how it's used**. If a name needs a comment to explain it, the name hasn't done its job."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "The test",
+          "data": {
+            "markdown": "Robert C. Martin's rule of thumb: a reader who knows the problem domain, but not your code,\nshould be able to follow a line without asking you anything.\n\n```python\nd = 0            # elapsed time in days   ← the comment carries the meaning\nelapsed_days = 0 # no comment needed      ← the name carries it\n```\n\nRenaming is the cheapest refactoring there is: no behaviour changes, and every future\nreader benefits."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "Smells and their cures",
+          "data": {
+            "headers": [
+              "Smell",
+              "Example",
+              "Better"
+            ],
+            "rows": [
+              [
+                "Single letter",
+                "d, n, tmp",
+                "elapsed_days, retry_count"
+              ],
+              [
+                "Type in the name",
+                "user_list, str_name",
+                "users, name"
+              ],
+              [
+                "Noise word",
+                "data, info, manager",
+                "Say what it holds: invoice, retry_policy"
+              ],
+              [
+                "Disinformation",
+                "account_list that is a dict",
+                "accounts_by_id"
+              ],
+              [
+                "Magic number",
+                "if status == 3:",
+                "if status == Status.SHIPPED:"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "tip",
+            "text": "Length should match scope. A loop counter `i` living for two lines is fine; a module-level `d` is not."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "If a name needs a comment, rename it instead.",
+              "Make names pronounceable and searchable — `elapsed_days` beats `eD`.",
+              "Classes are nouns, methods are verbs: `Invoice`, `invoice.total()`.",
+              "Pick one word per idea: don't mix `fetch`, `get` and `retrieve` for the same thing."
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Diagram",
+          "title": "From cryptic to clear",
+          "data": {
+            "plantUml": "@startuml\nrectangle \"Before\" as B #FFF0F0 {\n  card \"d = 0\" as b1\n  card \"lst = []\" as b2\n  card \"if s == 3:\" as b3\n}\nrectangle \"After\" as A {\n  card \"elapsed_days = 0\" as a1\n  card \"overdue_invoices = []\" as a2\n  card \"if status == SHIPPED:\" as a3\n}\nb1 -right-> a1 : rename\nb2 -right-> a2 : say what it holds\nb3 -right-> a3 : name the constant\n@enduml",
+            "caption": "Three renames that remove the need for three comments."
+          },
+          "step": "Visualize"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "Naming in practice",
+          "description": "The same calculation written twice — once with names that hide the intent, once with names that show it.",
+          "code": "# Hard to read: what is d? what is 86400?\ndef f(lst, d):\n    r = []\n    for x in lst:\n        if x[1] / 86400 > d:\n            r.append(x[0])\n    return r\n\nprint(f([(\"INV-1\", 900000), (\"INV-2\", 3600)], 5))\n\n# Same logic, intention-revealing names\nSECONDS_PER_DAY = 86400\n\ndef overdue_invoice_numbers(invoices, max_age_days):\n    overdue = []\n    for number, age_seconds in invoices:\n        if age_seconds / SECONDS_PER_DAY > max_age_days:\n            overdue.append(number)\n    return overdue\n\nprint(overdue_invoice_numbers([(\"INV-1\", 900000), (\"INV-2\", 3600)], 5))\n",
+          "language": "python",
+          "expectedOutput": "['INV-1']\n['INV-1']"
+        }
+      ],
+      "walkthroughs": [
+        {
+          "exampleTitle": "Naming in practice",
+          "steps": [
+            {
+              "match": "def f(lst, d):",
+              "title": "What does this even take?",
+              "explanation": "`f`, `lst` and `d` tell you nothing. You have to read the whole body to learn that `lst` holds invoices and `d` is a number of days.",
+              "variables": []
+            },
+            {
+              "match": "if x[1] / 86400 > d:",
+              "title": "A magic number and a mystery index",
+              "explanation": "`x[1]` is the age in seconds and `86400` is a day — but you only know that by working it out. Both are invitations to misread the code.",
+              "predict": "What does 86400 represent?",
+              "answer": "Seconds in a day — which is exactly why it should be a named constant.",
+              "variables": []
+            },
+            {
+              "match": "SECONDS_PER_DAY = 86400",
+              "title": "Name the constant",
+              "explanation": "The number now explains itself, and a reader can search for the name.",
+              "variables": []
+            },
+            {
+              "match": "def overdue_invoice_numbers(invoices, max_age_days):",
+              "title": "Name the function and its inputs",
+              "explanation": "The signature alone now says what goes in and what comes back. No comment required.",
+              "variables": [
+                {
+                  "name": "invoices",
+                  "value": "[(number, age_seconds), …]"
+                },
+                {
+                  "name": "max_age_days",
+                  "value": "5"
+                }
+              ]
+            },
+            {
+              "match": "for number, age_seconds in invoices:",
+              "title": "Unpack instead of indexing",
+              "explanation": "`x[0]` and `x[1]` become `number` and `age_seconds`, so the comparison below reads like a sentence.",
+              "output": "['INV-1']",
+              "variables": []
+            },
+            {
+              "match": "print(overdue_invoice_numbers(",
+              "title": "Same answer, clearer route",
+              "explanation": "Both versions return the same list. Only the second one explains itself.",
+              "output": "['INV-1']\n['INV-1']",
+              "variables": []
+            }
+          ]
+        }
+      ],
+      "challenges": [
+        {
+          "title": "Rename for clarity",
+          "difficulty": "Easy",
+          "instructions": "This function works, but nothing about it reads clearly. Rewrite it with intention-revealing\nnames, keeping the behaviour identical.\n\n1. Name it `active_usernames`.\n2. It takes `users` (a list of dicts with `name` and `active`) and returns the names of the active ones.\n3. Replace the single-letter variables with names that say what they hold.",
+          "starterCode": "def f(u):\n    r = []\n    for x in u:\n        if x[\"active\"]:\n            r.append(x[\"name\"])\n    return r\n\n\nprint(f([{\"name\": \"ana\", \"active\": True}, {\"name\": \"ben\", \"active\": False}]))\n",
+          "solutionCode": "def active_usernames(users):\n    names = []\n    for user in users:\n        if user[\"active\"]:\n            names.append(user[\"name\"])\n    return names\n",
+          "hints": [
+            "Start with the function name: what does the caller get back?",
+            "`u` is a list of users, so call it `users`; each `x` is a single `user`.",
+            "The accumulator holds names, so `names` says it better than `r`."
+          ],
+          "testCases": [
+            {
+              "name": "returns only active names",
+              "code": "print(active_usernames([{\"name\": \"ana\", \"active\": True}, {\"name\": \"ben\", \"active\": False}]))",
+              "expectedOutput": "['ana']"
+            },
+            {
+              "name": "empty list stays empty",
+              "code": "print(active_usernames([]))",
+              "expectedOutput": "[]"
+            },
+            {
+              "name": "keeps the original order",
+              "code": "print(active_usernames([{\"name\": \"a\", \"active\": True}, {\"name\": \"b\", \"active\": True}]))",
+              "expectedOutput": "['a', 'b']"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "What makes a name 'intention-revealing'?",
+          "codeSnippet": null,
+          "options": [
+            "It says why the thing exists and how it's used",
+            "It is as short as possible",
+            "It includes the variable's type",
+            "It matches the database column"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "The reader should understand the purpose without extra explanation."
+        },
+        {
+          "question": "Which rename best fixes `d = 30`, a timeout in seconds?",
+          "codeSnippet": null,
+          "options": [
+            "timeout_seconds = 30",
+            "sec = 30",
+            "d_timeout = 30",
+            "DELAY = 30"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "It names both the meaning and the unit, so no comment is needed."
+        },
+        {
+          "question": "Why is `account_list` a poor name when the value is a dictionary?",
+          "codeSnippet": null,
+          "options": [
+            "It misleads the reader about the structure",
+            "It is too long",
+            "Lists are faster than dictionaries",
+            "Names may not contain underscores"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "A name that contradicts the code is worse than a vague one — Martin calls this disinformation."
+        }
+      ]
+    },
+    {
+      "title": "Small Functions",
+      "category": "CleanCode",
+      "difficulty": "Beginner",
+      "estimatedMinutes": 12,
+      "description": "Functions that do one thing, at one level of abstraction, with few arguments.",
+      "orderIndex": 2,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Do one thing",
+            "text": "A function should do **one thing**, do it well, and do only it. The practical test: you can't extract another function from it with a name that isn't just a restatement of its body."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "Levels of abstraction",
+          "data": {
+            "markdown": "Mixing levels is what makes a long function hard to follow — one line talks about *business\nrules* while the next talks about *string indexes*.\n\nA well-formed function reads as a short list of steps at the same height:\n\n```python\ndef publish(post):\n    validate(post)\n    render_html(post)\n    notify_subscribers(post)\n```\n\nEach step becomes its own function, one level lower. Martin calls this the **stepdown rule**:\nthe code reads top-down, like paragraphs."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "Argument count",
+          "data": {
+            "headers": [
+              "Arguments",
+              "Verdict",
+              "Note"
+            ],
+            "rows": [
+              [
+                "0 (niladic)",
+                "Ideal",
+                "Nothing to misread"
+              ],
+              [
+                "1 (monadic)",
+                "Fine",
+                "Ask a question or transform the value"
+              ],
+              [
+                "2 (dyadic)",
+                "Acceptable",
+                "Natural when the pair has an order, like a coordinate"
+              ],
+              [
+                "3+ (triadic)",
+                "Avoid",
+                "Group them into an object instead"
+              ],
+              [
+                "Boolean flag",
+                "Avoid",
+                "A flag means the function does two things — split it"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "warning",
+            "text": "A boolean argument is a design smell: `render(post, True)` tells the reader nothing. Two functions with clear names beat one with a flag."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "Small is relative — but if you can't see the whole function at once, it's too big.",
+              "One function, one level of abstraction.",
+              "Fewer arguments means fewer ways to call it wrongly.",
+              "A function either *does* something or *answers* something, never both."
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Diagram",
+          "title": "The stepdown rule",
+          "data": {
+            "plantUml": "@startuml\nrectangle \"publish(post)\" as top\nrectangle \"validate(post)\" as v\nrectangle \"render_html(post)\" as r\nrectangle \"notify_subscribers(post)\" as n\nrectangle \"check_required_fields()\" as c\nrectangle \"send_email()\" as e\ntop --> v\ntop --> r\ntop --> n\nv --> c\nn --> e\nnote right of top : each level reads as\\na list of steps\n@enduml",
+            "caption": "Every function calls only the level directly below it."
+          },
+          "step": "Visualize"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "One thing per function",
+          "description": "A single function doing three jobs, then the same logic split so each level reads on its own.",
+          "code": "# Does three things: filters, formats and totals\ndef report(orders):\n    total = 0\n    lines = []\n    for o in orders:\n        if o[\"status\"] == \"paid\":\n            total += o[\"amount\"]\n            lines.append(f\"{o['id']}: ${o['amount']}\")\n    return \"\\n\".join(lines) + f\"\\nTotal: ${total}\"\n\nprint(report([{\"id\": \"A\", \"amount\": 10, \"status\": \"paid\"},\n              {\"id\": \"B\", \"amount\": 5, \"status\": \"void\"}]))\n\n# Each function does one thing, at one level\ndef paid_orders(orders):\n    return [o for o in orders if o[\"status\"] == \"paid\"]\n\ndef format_line(order):\n    return f\"{order['id']}: ${order['amount']}\"\n\ndef total_amount(orders):\n    return sum(o[\"amount\"] for o in orders)\n\ndef paid_report(orders):\n    paid = paid_orders(orders)\n    lines = [format_line(o) for o in paid]\n    return \"\\n\".join(lines) + f\"\\nTotal: ${total_amount(paid)}\"\n\nprint(paid_report([{\"id\": \"A\", \"amount\": 10, \"status\": \"paid\"},\n                   {\"id\": \"B\", \"amount\": 5, \"status\": \"void\"}]))\n",
+          "language": "python",
+          "expectedOutput": "A: $10\nTotal: $10\nA: $10\nTotal: $10"
+        }
+      ],
+      "walkthroughs": [],
+      "challenges": [
+        {
+          "title": "Split the flag apart",
+          "difficulty": "Medium",
+          "instructions": "`send(message, urgent)` does two different things depending on a boolean — the classic flag\nargument. Replace it with two functions that each do one thing.\n\n1. `send_normal(message)` returns `\"sending: <message>\"`.\n2. `send_urgent(message)` returns `\"URGENT: <message>\"`.\n\nKeep both tiny; no booleans anywhere.",
+          "starterCode": "def send(message, urgent):\n    if urgent:\n        return \"URGENT: \" + message\n    return \"sending: \" + message\n\n\nprint(send(\"deploy done\", False))\n",
+          "solutionCode": "def send_normal(message):\n    return \"sending: \" + message\n\n\ndef send_urgent(message):\n    return \"URGENT: \" + message\n",
+          "hints": [
+            "Each branch of the `if` becomes its own function.",
+            "The function name should carry what the boolean used to say.",
+            "Neither function needs a conditional at all."
+          ],
+          "testCases": [
+            {
+              "name": "normal send",
+              "code": "print(send_normal(\"deploy done\"))",
+              "expectedOutput": "sending: deploy done"
+            },
+            {
+              "name": "urgent send",
+              "code": "print(send_urgent(\"disk full\"))",
+              "expectedOutput": "URGENT: disk full"
+            },
+            {
+              "name": "no flag argument left",
+              "code": "import inspect\nprint(len(inspect.signature(send_urgent).parameters))",
+              "expectedOutput": "1"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "What is the strongest sign a function does more than one thing?",
+          "codeSnippet": null,
+          "options": [
+            "You can extract another function from it with a meaningful name",
+            "It is longer than five lines",
+            "It has a return value",
+            "It calls another function"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "If a meaningful extraction exists, the original was doing at least two things."
+        },
+        {
+          "question": "Why avoid a boolean argument like `save(user, True)`?",
+          "codeSnippet": null,
+          "options": [
+            "The call site doesn't say what True means, and the function does two jobs",
+            "Booleans are slow",
+            "Python can't pass booleans",
+            "It prevents type hints"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Two well-named functions read better than one with a flag."
+        },
+        {
+          "question": "The stepdown rule says that…",
+          "codeSnippet": null,
+          "options": [
+            "each function should be followed by those one level below it",
+            "functions must be under ten lines",
+            "arguments should decrease down the file",
+            "every function needs a docstring"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "It keeps the file readable top-down, like paragraphs of prose."
+        }
+      ]
+    },
+    {
+      "title": "Comments",
+      "category": "CleanCode",
+      "difficulty": "Beginner",
+      "estimatedMinutes": 8,
+      "description": "Why most comments are a failure to express yourself in code — and which ones earn their keep.",
+      "orderIndex": 3,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Comments as a last resort",
+            "text": "A comment is an apology for code that couldn't explain itself. Before writing one, try to make the code say it: extract a function, rename a variable, introduce a constant."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "The problem with comments",
+          "data": {
+            "markdown": "Comments aren't checked by anything. Code moves on; comments stay behind and quietly start\nlying:\n\n```python\n# retry up to 3 times\nfor attempt in range(5):   # someone changed 3 → 5, the comment didn't move\n    ...\n```\n\nThe compiler won't catch it, the tests won't catch it, and the next reader believes the\ncomment. That's why Martin's advice is to express the intent *in the code* wherever you can."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "Which comments earn their keep",
+          "data": {
+            "headers": [
+              "Kind",
+              "Keep?",
+              "Why"
+            ],
+            "rows": [
+              [
+                "Legal header",
+                "Yes",
+                "Required, and not expressible in code"
+              ],
+              [
+                "Explanation of intent",
+                "Yes",
+                "Why you chose this approach over the obvious one"
+              ],
+              [
+                "Warning of consequences",
+                "Yes",
+                "\"This test takes 10 minutes\""
+              ],
+              [
+                "TODO",
+                "Sparingly",
+                "Useful if tracked; otherwise it rots"
+              ],
+              [
+                "Redundant",
+                "No",
+                "`i += 1  # increment i`"
+              ],
+              [
+                "Commented-out code",
+                "No",
+                "Version control remembers it; delete it"
+              ],
+              [
+                "Journal / changelog",
+                "No",
+                "That's what git log is for"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "tip",
+            "text": "A docstring that states the contract — inputs, outputs, errors — is documentation, not a comment. Those stay."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "Prefer expressing intent in names and functions over explaining in prose.",
+              "Comments that explain *why* survive; comments that restate *what* rot.",
+              "Delete commented-out code — your version control already has it.",
+              "An out-of-date comment is worse than none at all."
+            ]
+          },
+          "step": "Concept"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "Replace a comment with a function",
+          "description": "The comment explains a condition; extracting a well-named function makes it unnecessary.",
+          "code": "employee = {\"age\": 67, \"flags\": 0b1000}\n\n# Check if the employee is eligible for full benefits\nif employee[\"age\"] > 65 and employee[\"flags\"] & 0b1000:\n    print(\"eligible (commented version)\")\n\ndef is_eligible_for_full_benefits(employee):\n    HOURLY_FLAG = 0b1000\n    return employee[\"age\"] > 65 and employee[\"flags\"] & HOURLY_FLAG\n\nif is_eligible_for_full_benefits(employee):\n    print(\"eligible (self-explaining version)\")\n",
+          "language": "python",
+          "expectedOutput": "eligible (commented version)\neligible (self-explaining version)"
+        }
+      ],
+      "walkthroughs": [],
+      "challenges": [
+        {
+          "title": "Make the comment unnecessary",
+          "difficulty": "Easy",
+          "instructions": "Replace the comment with a well-named function.\n\nWrite `is_weekend(day_index)` that returns `True` for Saturday (5) and Sunday (6), where\nMonday is 0 — then the caller needs no comment at all.",
+          "starterCode": "def plan(day_index):\n    # day 5 and 6 are Saturday and Sunday\n    if day_index >= 5:\n        return \"rest\"\n    return \"work\"\n\n\nprint(plan(5))\n",
+          "solutionCode": "def is_weekend(day_index):\n    SATURDAY = 5\n    return day_index >= SATURDAY\n\n\ndef plan(day_index):\n    if is_weekend(day_index):\n        return \"rest\"\n    return \"work\"\n",
+          "hints": [
+            "Move the condition into a function whose name states the rule.",
+            "Name the magic number 5 as well — `SATURDAY` explains it.",
+            "`plan` should then read without any comment."
+          ],
+          "testCases": [
+            {
+              "name": "weekend days",
+              "code": "print(is_weekend(5), is_weekend(6))",
+              "expectedOutput": "True True"
+            },
+            {
+              "name": "weekdays",
+              "code": "print(is_weekend(0), is_weekend(4))",
+              "expectedOutput": "False False"
+            },
+            {
+              "name": "plan still works",
+              "code": "print(plan(2), plan(6))",
+              "expectedOutput": "work rest"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "Why does Clean Code treat most comments as a failure?",
+          "codeSnippet": null,
+          "options": [
+            "They compensate for code that doesn't express itself",
+            "They slow the program down",
+            "They confuse version control",
+            "They are hard to type"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "The preferred fix is to improve the code so the comment isn't needed."
+        },
+        {
+          "question": "Which comment is worth keeping?",
+          "codeSnippet": null,
+          "options": [
+            "A warning that a test takes ten minutes to run",
+            "`i += 1  # add one to i`",
+            "A block of old code kept just in case",
+            "A list of who edited the file"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "It tells the reader something the code genuinely can't."
+        },
+        {
+          "question": "What should you do with commented-out code?",
+          "codeSnippet": null,
+          "options": [
+            "Delete it — version control remembers it",
+            "Keep it with a date",
+            "Move it to the bottom of the file",
+            "Wrap it in a docstring"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Dead code left in comments makes readers wonder whether it still matters."
+        }
+      ]
+    },
+    {
+      "title": "Error Handling",
+      "category": "CleanCode",
+      "difficulty": "Intermediate",
+      "estimatedMinutes": 10,
+      "description": "Exceptions over error codes, and why returning None is a trap.",
+      "orderIndex": 4,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Error handling is one thing",
+            "text": "A function that handles errors should do **only** that. If `try` is the first word in a function, there should be nothing after the `catch`/`finally` blocks."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "Exceptions, not error codes",
+          "data": {
+            "markdown": "Error codes force every caller to check and branch, and the checks pile up until the happy\npath is impossible to see:\n\n```python\ncode = delete_page(page)\nif code == OK:\n    code = registry.delete(page)\n    if code == OK:\n        ...\n```\n\nAn exception separates the two concerns: the happy path reads straight down, and the error\nhandling lives in one place.\n\n**Don't return `None` either.** It just moves the problem: every caller must remember a check,\nand the one that forgets crashes far away from the real cause. Prefer raising, or returning an\nempty collection or a null object."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "Instead of…",
+          "data": {
+            "headers": [
+              "Instead of",
+              "Prefer",
+              "Why"
+            ],
+            "rows": [
+              [
+                "Returning an error code",
+                "Raising an exception",
+                "Callers can't silently ignore it"
+              ],
+              [
+                "Returning None",
+                "Raise, or return an empty list",
+                "No scattered None checks"
+              ],
+              [
+                "Passing None into a function",
+                "Reject it at the boundary",
+                "Avoids guard clauses everywhere"
+              ],
+              [
+                "except Exception: pass",
+                "Handle it, or let it rise",
+                "Swallowing hides the bug"
+              ],
+              [
+                "A generic Exception",
+                "A specific, named exception",
+                "Callers can catch what they expect"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "warning",
+            "text": "`except: pass` is the most expensive line in software. The failure still happened — you've only removed the evidence."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "Use exceptions, not return codes, so the happy path stays readable.",
+              "Don't return None — raise, or return something empty.",
+              "Write the `try` first, so error paths exist from the start.",
+              "Each exception should say what failed and give the context to fix it."
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Diagram",
+          "title": "Error codes vs exceptions",
+          "data": {
+            "plantUml": "@startuml\nrectangle \"Error codes\" {\n  card \"call()\" as c1\n  card \"if code != OK\" as c2\n  card \"if code != OK\" as c3\n  card \"business logic\" as c4\n  c1 --> c2\n  c2 --> c3\n  c3 --> c4\n}\nrectangle \"Exceptions\" {\n  card \"try:\" as e1\n  card \"business logic\" as e2\n  card \"except DomainError:\" as e3\n  e1 --> e2\n  e2 ..> e3 : only on failure\n}\n@enduml",
+            "caption": "With exceptions the main path stays unbroken; failures leave it rather than interrupt it."
+          },
+          "step": "Visualize"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "Raising beats returning None",
+          "description": "Returning None pushes the failure to whoever forgets to check; an exception makes it explicit.",
+          "code": "RATES = {\"USD\": 1.0, \"EUR\": 0.92}\n\ndef rate_or_none(currency):\n    return RATES.get(currency)          # silent None for unknown input\n\nprint(\"none version:\", rate_or_none(\"GBP\"))\n\nclass UnknownCurrency(Exception):\n    pass\n\ndef rate(currency):\n    if currency not in RATES:\n        raise UnknownCurrency(f\"no rate configured for {currency}\")\n    return RATES[currency]\n\ntry:\n    rate(\"GBP\")\nexcept UnknownCurrency as exc:\n    print(\"raised:\", exc)\n",
+          "language": "python",
+          "expectedOutput": "none version: None\nraised: no rate configured for GBP"
+        }
+      ],
+      "walkthroughs": [],
+      "challenges": [
+        {
+          "title": "Fail loudly, not silently",
+          "difficulty": "Medium",
+          "instructions": "`parse_port` currently hides every problem behind `None`. Make the failures explicit.\n\n1. Define `class InvalidPort(Exception)`.\n2. `parse_port(text)` returns the number when `text` is a whole number from 1 to 65535.\n3. Anything else — not a number, or out of range — raises `InvalidPort` with the message\n   `invalid port: <text>`.",
+          "starterCode": "def parse_port(text):\n    try:\n        value = int(text)\n    except ValueError:\n        return None\n    if value < 1 or value > 65535:\n        return None\n    return value\n\n\nprint(parse_port(\"8080\"))\n",
+          "solutionCode": "class InvalidPort(Exception):\n    pass\n\n\ndef parse_port(text):\n    try:\n        value = int(text)\n    except ValueError:\n        raise InvalidPort(f\"invalid port: {text}\")\n    if value < 1 or value > 65535:\n        raise InvalidPort(f\"invalid port: {text}\")\n    return value\n",
+          "hints": [
+            "Declare the exception class first; `pass` is a fine body.",
+            "Turn each `return None` into a `raise InvalidPort(...)`.",
+            "The message must read exactly `invalid port: <text>`."
+          ],
+          "testCases": [
+            {
+              "name": "valid port parses",
+              "code": "print(parse_port(\"8080\"))",
+              "expectedOutput": "8080"
+            },
+            {
+              "name": "text is rejected",
+              "code": "try:\n    parse_port(\"http\")\nexcept InvalidPort as e:\n    print(e)",
+              "expectedOutput": "invalid port: http"
+            },
+            {
+              "name": "out of range is rejected",
+              "code": "try:\n    parse_port(\"70000\")\nexcept InvalidPort as e:\n    print(e)",
+              "expectedOutput": "invalid port: 70000"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "Why prefer exceptions over returned error codes?",
+          "codeSnippet": null,
+          "options": [
+            "The main path stays readable and errors can't be ignored silently",
+            "They are faster",
+            "They use less memory",
+            "They remove the need for tests"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Error codes scatter checks through the caller; exceptions keep them in one place."
+        },
+        {
+          "question": "What's wrong with returning None on failure?",
+          "codeSnippet": null,
+          "options": [
+            "Every caller must remember to check, and the one that forgets crashes elsewhere",
+            "None cannot be returned in Python",
+            "It is slower than raising",
+            "It breaks type hints"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "The crash surfaces far from the cause, which makes it hard to track down."
+        },
+        {
+          "question": "What does `except Exception: pass` do to a bug?",
+          "codeSnippet": null,
+          "options": [
+            "Hides the evidence while the failure still happened",
+            "Fixes it automatically",
+            "Retries the operation",
+            "Logs it for later"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Swallowing an exception is how a small fault becomes an unexplained one."
+        }
+      ]
+    },
+    {
+      "title": "Code Smells and Refactoring",
+      "category": "CleanCode",
+      "difficulty": "Intermediate",
+      "estimatedMinutes": 12,
+      "description": "Recognising the usual suspects, and the small safe steps that remove them.",
+      "orderIndex": 5,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Code smell",
+            "text": "A surface sign that usually points to a deeper problem. A smell isn't a bug — the code works — but it makes the next change harder than it needs to be."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Refactoring",
+            "text": "Changing the **structure** of code without changing its **behaviour**, in steps small enough that the tests stay green throughout."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "The rhythm",
+          "data": {
+            "markdown": "Refactoring is not a rewrite. The loop is:\n\n1. Make sure the behaviour is covered by tests.\n2. Make one small structural change — extract a function, rename, move a field.\n3. Run the tests.\n4. Repeat.\n\nIf you can't run the tests between steps, you're rewriting, not refactoring. Martin's\n**Boy Scout Rule** applies here: leave the code a little cleaner than you found it, in small\ndoses, rather than scheduling a grand cleanup that never comes."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "Common smells",
+          "data": {
+            "headers": [
+              "Smell",
+              "What you see",
+              "Usual cure"
+            ],
+            "rows": [
+              [
+                "Long function",
+                "Scrolling to read one function",
+                "Extract function"
+              ],
+              [
+                "Duplicated code",
+                "The same lines in three places",
+                "Extract and call"
+              ],
+              [
+                "Long parameter list",
+                "Five arguments in a row",
+                "Introduce a parameter object"
+              ],
+              [
+                "Feature envy",
+                "A method using another object's data constantly",
+                "Move the method"
+              ],
+              [
+                "Primitive obsession",
+                "Strings and ints standing in for concepts",
+                "Introduce a small class"
+              ],
+              [
+                "Shotgun surgery",
+                "One change touching eight files",
+                "Gather the responsibility"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "tip",
+            "text": "Duplication is the one to hunt first: it's easy to spot, and removing it usually reveals the design the code was reaching for."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "A smell is a hint, not a rule — judge it against the change you're trying to make.",
+              "Refactor in steps small enough to keep tests passing.",
+              "Remove duplication before anything clever.",
+              "Leave each file a little better than you found it."
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Diagram",
+          "title": "The refactoring loop",
+          "data": {
+            "plantUml": "@startuml\nstart\n:tests green;\n:make one small change;\n:run tests;\nif (still green?) then (yes)\n  :commit;\nelse (no)\n  :undo the step;\nendif\nstop\n@enduml",
+            "caption": "Each step is small enough to undo without losing work."
+          },
+          "step": "Visualize"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "Extract the duplication",
+          "description": "The same tax calculation in two places, pulled into one function.",
+          "code": "# Duplicated rule — change the rate and you must remember both\ndef invoice_total(amount):\n    return round(amount + amount * 0.2, 2)\n\ndef quote_total(amount):\n    return round(amount + amount * 0.2, 2)\n\nprint(invoice_total(100), quote_total(100))\n\n# One definition, two callers\nVAT_RATE = 0.2\n\ndef with_vat(amount):\n    return round(amount * (1 + VAT_RATE), 2)\n\nprint(with_vat(100), with_vat(100))\n",
+          "language": "python",
+          "expectedOutput": "120.0 120.0\n120.0 120.0"
+        }
+      ],
+      "walkthroughs": [],
+      "challenges": [
+        {
+          "title": "Remove the duplication",
+          "difficulty": "Medium",
+          "instructions": "Three functions repeat the same discount rule. Refactor so the rule lives in one place.\n\n1. Write `apply_discount(amount, percent)` returning `round(amount - amount * percent / 100, 2)`.\n2. Rewrite `student_price`, `staff_price` and `bulk_price` to call it with 10, 20 and 30 percent.",
+          "starterCode": "def student_price(amount):\n    return round(amount - amount * 10 / 100, 2)\n\n\ndef staff_price(amount):\n    return round(amount - amount * 20 / 100, 2)\n\n\ndef bulk_price(amount):\n    return round(amount - amount * 30 / 100, 2)\n\n\nprint(student_price(100), staff_price(100), bulk_price(100))\n",
+          "solutionCode": "def apply_discount(amount, percent):\n    return round(amount - amount * percent / 100, 2)\n\n\ndef student_price(amount):\n    return apply_discount(amount, 10)\n\n\ndef staff_price(amount):\n    return apply_discount(amount, 20)\n\n\ndef bulk_price(amount):\n    return apply_discount(amount, 30)\n",
+          "hints": [
+            "Write the shared function first, with the percentage as a parameter.",
+            "Each original function then becomes a single call.",
+            "Keep the rounding inside the shared function so it can't drift."
+          ],
+          "testCases": [
+            {
+              "name": "shared rule works",
+              "code": "print(apply_discount(200, 25))",
+              "expectedOutput": "150.0"
+            },
+            {
+              "name": "all three prices",
+              "code": "print(student_price(100), staff_price(100), bulk_price(100))",
+              "expectedOutput": "90.0 80.0 70.0"
+            },
+            {
+              "name": "every price uses the shared rule",
+              "code": "globals()[\"apply_discount\"] = lambda amount, percent: 42\nprint(student_price(100), staff_price(100), bulk_price(100))",
+              "expectedOutput": "42 42 42"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "What is refactoring?",
+          "codeSnippet": null,
+          "options": [
+            "Changing structure without changing behaviour",
+            "Rewriting a module from scratch",
+            "Fixing bugs found in testing",
+            "Adding features to old code"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Behaviour stays identical; only the shape of the code changes."
+        },
+        {
+          "question": "Which smell should you usually attack first?",
+          "codeSnippet": null,
+          "options": [
+            "Duplicated code",
+            "A long class name",
+            "A file with many imports",
+            "A function with a docstring"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Removing duplication is cheap and often reveals the missing abstraction."
+        },
+        {
+          "question": "What does the Boy Scout Rule ask of you?",
+          "codeSnippet": null,
+          "options": [
+            "Leave the code a little cleaner than you found it",
+            "Rewrite a module before adding to it",
+            "Never edit code you didn't write",
+            "Refactor only during dedicated sprints"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Small continuous improvement beats a cleanup project that never gets scheduled."
+        }
+      ]
     }
   ]
 }
