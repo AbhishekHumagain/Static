@@ -9,6 +9,12 @@ public class Lesson : BaseAuditableEntity
     public string Description { get; set; } = string.Empty;
     public LessonCategory Category { get; set; }
     public int OrderIndex { get; set; }
+    /// <summary>
+    /// Optional heading this lesson sits under in the menu, for categories whose lessons
+    /// fall into families (e.g. "Agile &amp; Iterative" within Software Methodologies).
+    /// Null means the category's lessons are a flat list.
+    /// </summary>
+    public string? GroupName { get; set; }
     /// <summary>Must be explicitly set to true by a teacher before students can see this lesson.</summary>
     public bool IsPublished { get; set; } = false;
     /// <summary>Beginner / Intermediate / Advanced.</summary>

@@ -8,12 +8,14 @@ using Static.Domain.Enums;
 namespace Static.Infrastructure.Persistence.Seed;
 
 /// <summary>
-/// Seeds the learning-step content (content blocks, walkthrough steps, challenges, quiz)
-/// for the built-in playground lessons from the embedded
+/// Seeds the built-in playground lessons and their learning-step content (content blocks,
+/// walkthrough steps, challenges, quiz) from the embedded
 /// <c>Data/playground-lesson-content.json</c>.
 /// <para>
-/// A lesson is only seeded once — when it has never had any content block, challenge or
-/// quiz question (soft-deleted rows count). Teacher edits and deletions are never overwritten.
+/// Lessons named in the catalogue that don't exist yet are created, which is how a new
+/// subject area arrives. A lesson's content is only seeded once — when it has never had any
+/// content block, challenge or quiz question (soft-deleted rows count). Teacher edits and
+/// deletions are never overwritten.
 /// </para>
 /// </summary>
 internal static class PlaygroundLessonContentSeed
@@ -35,6 +37,8 @@ internal static class PlaygroundLessonContentSeed
             .Union(db.QuizQuestion.IgnoreQueryFilters().Select(q => q.LessonId))
             .ToListAsync();
 
+        await CreateMissingLessonsAsync(db, catalog);
+
         var lessons = await db.Lesson
             .Include(l => l.CodeExamples)
             .Where(l => !lessonsWithContent.Contains(l.Id))
@@ -47,6 +51,7 @@ internal static class PlaygroundLessonContentSeed
 
             lesson.Difficulty       = seed.Difficulty;
             lesson.EstimatedMinutes = seed.EstimatedMinutes;
+            lesson.GroupName        = seed.GroupName;
 
             var order = new Dictionary<LessonStep, int>();
             foreach (var block in seed.Blocks)
@@ -111,6 +116,55 @@ internal static class PlaygroundLessonContentSeed
     }
 
     /// <summary>
+    /// Adds lessons the catalogue names but the database doesn't have yet, together with any
+    /// code examples they bring. Matching is by category + title, so a lesson a teacher renamed
+    /// is treated as a different one and left alone.
+    /// </summary>
+    private static async Task CreateMissingLessonsAsync(StaticDbContext db, List<LessonSeed> catalog)
+    {
+        var existing = await db.Lesson.IgnoreQueryFilters()
+            .Select(l => new { l.Category, l.Title })
+            .ToListAsync();
+
+        var known = existing.Select(e => (e.Category, e.Title)).ToHashSet();
+        var added = false;
+
+        foreach (var seed in catalog)
+        {
+            if (known.Contains((seed.Category, seed.Title))) continue;
+
+            var lesson = new Lesson
+            {
+                Id               = Guid.NewGuid(),
+                Title            = seed.Title,
+                Description      = seed.Description ?? string.Empty,
+                Category         = seed.Category,
+                OrderIndex       = seed.OrderIndex,
+                GroupName        = seed.GroupName,
+                Difficulty       = seed.Difficulty,
+                EstimatedMinutes = seed.EstimatedMinutes,
+                IsPublished      = true,
+                CodeExamples     = seed.CodeExamples.Select((e, i) => new CodeExample
+                {
+                    Id             = Guid.NewGuid(),
+                    Title          = e.Title,
+                    Description    = e.Description,
+                    Code           = e.Code,
+                    Language       = e.Language,
+                    ExpectedOutput = e.ExpectedOutput,
+                    OrderIndex     = i + 1,
+                    IsEditable     = true
+                }).ToList()
+            };
+
+            db.Lesson.Add(lesson);
+            added = true;
+        }
+
+        if (added) await db.SaveChangesAsync();
+    }
+
+    /// <summary>
     /// Turns each step's <c>match</c> text into the 1-based line number where it first appears
     /// in <paramref name="code"/>. Returns null if any step can't be located (e.g. a teacher has
     /// since rewritten the example), so a walkthrough never points at the wrong line.
@@ -154,7 +208,24 @@ internal static class PlaygroundLessonContentSeed
         List<BlockSeed> Blocks,
         List<WalkthroughSeed> Walkthroughs,
         List<ChallengeSeed> Challenges,
-        List<QuizSeed> Quiz);
+        List<QuizSeed> Quiz)
+    {
+        /// <summary>Shown under the lesson title; only used when the lesson is created.</summary>
+        public string? Description { get; init; }
+        /// <summary>Menu heading for categories whose lessons fall into families.</summary>
+        public string? GroupName { get; init; }
+        /// <summary>Position within its category; only used when the lesson is created.</summary>
+        public int OrderIndex { get; init; }
+        /// <summary>Code examples created with the lesson, for subjects that have code.</summary>
+        public List<CodeExampleSeed> CodeExamples { get; init; } = [];
+    }
+
+    private sealed record CodeExampleSeed(
+        string Title,
+        string Description,
+        string Code,
+        string Language,
+        string? ExpectedOutput);
 
     private sealed record BlockSeed(LessonStep Step, ContentBlockType Type, string? Title, JsonElement Data);
 

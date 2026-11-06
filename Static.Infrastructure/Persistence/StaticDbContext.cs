@@ -108,9 +108,11 @@ public class StaticDbContext(
              .OnDelete(DeleteBehavior.Cascade);
         });
 
-        builder.Entity<Lesson>()
-               .Property(l => l.Difficulty)
-               .HasMaxLength(50);
+        builder.Entity<Lesson>(b =>
+        {
+            b.Property(l => l.Difficulty).HasMaxLength(50);
+            b.Property(l => l.GroupName).HasMaxLength(100);
+        });
 
         // SRS relationships
         builder.Entity<SrsTemplate>()

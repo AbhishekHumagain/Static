@@ -9,6 +9,7 @@ public sealed record LessonDetailDto(
     LessonCategory Category,
     string CategoryName,
     int OrderIndex,
+    string? GroupName,
     string Difficulty,
     int EstimatedMinutes,
     bool IsPublished,

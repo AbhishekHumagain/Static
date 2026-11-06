@@ -103,7 +103,7 @@ public sealed class PlaygroundAdminController : ApiControllerBase
     {
         var result = await Mediator.Send(new UpdateLessonCommand(
             id, request.Title, request.Description, request.Difficulty,
-            request.EstimatedMinutes, request.OrderIndex), ct);
+            request.EstimatedMinutes, request.OrderIndex, request.GroupName), ct);
         return result.Match<IActionResult>(
             ()    => NoContent(),
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
@@ -437,7 +437,8 @@ public sealed record UpdateLessonRequest(
     string Description,
     string Difficulty,
     int EstimatedMinutes,
-    int OrderIndex);
+    int OrderIndex,
+    string? GroupName = null);
 
 /// <summary>Content block update payload.</summary>
 public sealed record UpdateContentBlockRequest(

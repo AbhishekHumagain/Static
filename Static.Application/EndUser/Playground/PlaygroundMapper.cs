@@ -17,6 +17,7 @@ internal static class PlaygroundMapper
         lesson.Category,
         lesson.Category.ToString(),
         lesson.OrderIndex,
+        lesson.GroupName,
         lesson.Difficulty,
         lesson.EstimatedMinutes,
         lesson.IsPublished,
