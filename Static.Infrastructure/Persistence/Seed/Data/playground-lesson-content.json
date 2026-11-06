@@ -5043,6 +5043,1607 @@
           "explanation": "Small continuous improvement beats a cleanup project that never gets scheduled."
         }
       ]
+    },
+    {
+      "title": "Unit Testing",
+      "category": "SoftwareTesting",
+      "difficulty": "Beginner",
+      "estimatedMinutes": 12,
+      "description": "Testing one unit in isolation: fast, precise, and the base of the pyramid.",
+      "orderIndex": 1,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Unit test",
+            "text": "A test that exercises **one unit** — usually a single function or class — in isolation from its collaborators, and runs in milliseconds."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "Arrange, Act, Assert",
+          "data": {
+            "markdown": "Nearly every good unit test has three parts, in this order:\n\n```python\ndef test_withdraw_refuses_overdraft():\n    account = Account(balance=100)   # Arrange: set up the world\n    ok = account.withdraw(500)       # Act: one call, the thing under test\n    assert ok is False               # Assert: one outcome\n    assert account.balance == 100\n```\n\nKeeping them separate makes a failing test readable: you can see what it had, what it did,\nand what it expected. A test that mixes all three is as hard to read as the code it guards."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "What makes a good unit test (F.I.R.S.T.)",
+          "data": {
+            "headers": [
+              "Letter",
+              "Means",
+              "In practice"
+            ],
+            "rows": [
+              [
+                "Fast",
+                "Milliseconds",
+                "Thousands can run on every save"
+              ],
+              [
+                "Independent",
+                "No test depends on another",
+                "Any order, any subset"
+              ],
+              [
+                "Repeatable",
+                "Same result every run",
+                "No clock, no network, no random"
+              ],
+              [
+                "Self-validating",
+                "Passes or fails outright",
+                "No reading output by eye"
+              ],
+              [
+                "Timely",
+                "Written with the code",
+                "Written after, they rarely get written"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "warning",
+            "text": "A test that talks to a database or the network isn't a unit test — it's an integration test wearing the wrong label, and it will be slow and flaky."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "One unit, one behaviour, one reason to fail.",
+              "Arrange, Act, Assert keeps failures readable.",
+              "Isolation means no clock, no network, no shared state.",
+              "A test name should state the behaviour: `test_withdraw_refuses_overdraft`."
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Diagram",
+          "title": "The test pyramid",
+          "data": {
+            "plantUml": "@startuml\nrectangle \"Acceptance\\nfew, slow, business-facing\" as A #FFF0E6\nrectangle \"System / End-to-end\\nwhole system, real infrastructure\" as S #F5F6ED\nrectangle \"Integration\\nunits + their collaborators\" as I #E8EAD4\nrectangle \"Unit\\nmany, fast, isolated\" as U #D8E4CF\nA -down-> S\nS -down-> I\nI -down-> U\nnote right of U : the wider the base,\\nthe faster the feedback\n@enduml",
+            "caption": "Many fast unit tests underneath, few slow end-to-end tests on top."
+          },
+          "step": "Visualize"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "A unit test in three parts",
+          "description": "A tiny function and a test using plain asserts, laid out as Arrange, Act, Assert.",
+          "code": "def apply_discount(price, percent):\n    if not 0 <= percent <= 100:\n        raise ValueError(\"percent must be 0-100\")\n    return round(price * (1 - percent / 100), 2)\n\ndef test_applies_percentage():\n    price = 200.0                      # Arrange\n    result = apply_discount(price, 25) # Act\n    assert result == 150.0             # Assert\n\ndef test_rejects_bad_percentage():\n    try:\n        apply_discount(100, 150)\n    except ValueError as exc:\n        assert \"0-100\" in str(exc)\n    else:\n        raise AssertionError(\"expected ValueError\")\n\ntest_applies_percentage()\ntest_rejects_bad_percentage()\nprint(\"2 passed\")\n",
+          "language": "python",
+          "expectedOutput": "2 passed"
+        }
+      ],
+      "walkthroughs": [
+        {
+          "exampleTitle": "A unit test in three parts",
+          "steps": [
+            {
+              "match": "def apply_discount(price, percent):",
+              "title": "The unit under test",
+              "explanation": "One small function with one rule and one guard — the easiest kind of thing to test.",
+              "variables": []
+            },
+            {
+              "match": "price = 200.0",
+              "title": "Arrange",
+              "explanation": "Set up exactly what this test needs, and nothing more. No database, no config.",
+              "variables": [
+                {
+                  "name": "price",
+                  "value": "200.0"
+                }
+              ]
+            },
+            {
+              "match": "result = apply_discount(price, 25)",
+              "title": "Act",
+              "explanation": "A single call. If a test calls the unit twice, it's usually testing two behaviours.",
+              "variables": [
+                {
+                  "name": "result",
+                  "value": "150.0"
+                }
+              ]
+            },
+            {
+              "match": "assert result == 150.0",
+              "title": "Assert",
+              "explanation": "One outcome, checked outright. The test passes or fails on its own — nothing to eyeball.",
+              "predict": "What happens if the function returns 150.00000001?",
+              "answer": "The assert fails — which is why money is rounded in the function.",
+              "variables": []
+            },
+            {
+              "match": "def test_rejects_bad_percentage():",
+              "title": "Test the unhappy path too",
+              "explanation": "The guard clause deserves its own test; bugs cluster at the edges.",
+              "variables": []
+            },
+            {
+              "match": "print(\"2 passed\")",
+              "title": "Both pass",
+              "explanation": "Running the file executes both tests and prints the summary.",
+              "output": "2 passed",
+              "variables": []
+            }
+          ]
+        }
+      ],
+      "challenges": [
+        {
+          "title": "Write the missing tests",
+          "difficulty": "Easy",
+          "instructions": "`is_valid_username` is written. Write the tests for it.\n\nImplement three functions that each `assert` and return nothing:\n\n1. `test_accepts_simple_name()` — `\"ana\"` is valid.\n2. `test_rejects_short_name()` — `\"ab\"` is too short (under 3 characters).\n3. `test_rejects_spaces()` — `\"an a\"` is invalid.\n\nA test must raise `AssertionError` when the behaviour is wrong, so use `assert`.",
+          "starterCode": "def is_valid_username(name):\n    return len(name) >= 3 and \" \" not in name\n\n\ndef test_accepts_simple_name():\n    pass  # TODO: assert that \"ana\" is accepted\n\n\ndef test_rejects_short_name():\n    pass  # TODO\n\n\ndef test_rejects_spaces():\n    pass  # TODO\n\n\ntest_accepts_simple_name()\nprint(\"ran\")\n",
+          "solutionCode": "def is_valid_username(name):\n    return len(name) >= 3 and \" \" not in name\n\n\ndef test_accepts_simple_name():\n    assert is_valid_username(\"ana\") is True\n\n\ndef test_rejects_short_name():\n    assert is_valid_username(\"ab\") is False\n\n\ndef test_rejects_spaces():\n    assert is_valid_username(\"an a\") is False\n",
+          "hints": [
+            "Each test is one line: `assert is_valid_username(...) is True` or `is False`.",
+            "The short-name test needs a name under three characters, like \"ab\".",
+            "Returning a value from a test proves nothing — the assert is what fails."
+          ],
+          "testCases": [
+            {
+              "name": "all three tests pass",
+              "code": "test_accepts_simple_name()\ntest_rejects_short_name()\ntest_rejects_spaces()\nprint('3 passed')",
+              "expectedOutput": "3 passed"
+            },
+            {
+              "name": "the tests really assert",
+              "code": "globals()[\"is_valid_username\"] = lambda name: True\ntry:\n    test_rejects_short_name()\n    print(\"no assertion\")\nexcept AssertionError:\n    print(\"caught a broken implementation\")",
+              "expectedOutput": "caught a broken implementation"
+            },
+            {
+              "name": "accepting test checks the happy path",
+              "code": "globals()[\"is_valid_username\"] = lambda name: False\ntry:\n    test_accepts_simple_name()\n    print(\"no assertion\")\nexcept AssertionError:\n    print(\"caught a broken implementation\")",
+              "expectedOutput": "caught a broken implementation"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "What does the 'I' in F.I.R.S.T. stand for?",
+          "codeSnippet": null,
+          "options": [
+            "Independent — tests don't rely on each other",
+            "Integrated with the database",
+            "Immediate failure reporting",
+            "Isolated from version control"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Independent tests can run in any order, or alone."
+        },
+        {
+          "question": "Which of these stops something being a unit test?",
+          "codeSnippet": null,
+          "options": [
+            "It reads from a real database",
+            "It asserts two related things",
+            "It has a long name",
+            "It tests an error case"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Touching external systems makes it slow and flaky — that's integration territory."
+        },
+        {
+          "question": "Why write the test before or alongside the code?",
+          "codeSnippet": null,
+          "options": [
+            "Tests written later often don't get written at all",
+            "The compiler requires it",
+            "It makes the code run faster",
+            "It avoids the need for code review"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "That's the 'Timely' in F.I.R.S.T."
+        }
+      ]
+    },
+    {
+      "title": "Integration Testing",
+      "category": "SoftwareTesting",
+      "difficulty": "Intermediate",
+      "estimatedMinutes": 12,
+      "description": "Checking that units work together — and that the seams between them hold.",
+      "orderIndex": 2,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Integration test",
+            "text": "A test that exercises **two or more units together**, including the real collaborators a unit test would have replaced — a database, a queue, another module."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "Why unit tests aren't enough",
+          "data": {
+            "markdown": "Every unit can pass its own tests while the system still fails, because unit tests check\neach side of a seam *in isolation* and assume the other side behaves. The assumptions are\nwhere bugs hide:\n\n- the repository returns `None`, but the service expects an empty list\n- the API sends `\"2026-01-05\"`, the parser expects `05/01/2026`\n- the schema has `NOT NULL`, the code inserts a blank\n\nIntegration tests put the real pieces together and check the seam itself. They're slower\nthan unit tests, so you write fewer of them and aim them at the joins."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "Unit vs integration",
+          "data": {
+            "headers": [
+              "",
+              "Unit",
+              "Integration"
+            ],
+            "rows": [
+              [
+                "Scope",
+                "One function or class",
+                "Several units, or a real dependency"
+              ],
+              [
+                "Dependencies",
+                "Replaced with fakes",
+                "Real, or close to it"
+              ],
+              [
+                "Speed",
+                "Milliseconds",
+                "Seconds"
+              ],
+              [
+                "Fails when",
+                "Logic inside the unit is wrong",
+                "The contract between units is wrong"
+              ],
+              [
+                "How many",
+                "Thousands",
+                "Dozens"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "tip",
+            "text": "Point integration tests at the seams you don't control: database, HTTP, file formats. The code you wrote on both sides of a seam is usually safer."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "Integration tests prove that assumptions between units actually hold.",
+              "They use real collaborators, so they're slower and fewer.",
+              "A failing integration test with passing unit tests means a contract is wrong.",
+              "Keep them deterministic: fixed data, cleaned up afterwards."
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Diagram",
+          "title": "Where each test reaches",
+          "data": {
+            "plantUml": "@startuml\nrectangle \"Unit test\" as U #D8E4CF\nrectangle \"Integration test\" as I #E8EAD4\nrectangle \"OrderService\" as S\nrectangle \"OrderRepository\" as R\ndatabase \"SQLite\" as D\nU ..> S : only this\nI ..> S\nI ..> R\nI ..> D : and the seam\\nall the way down\nS --> R\nR --> D\n@enduml",
+            "caption": "A unit test stops at the first seam; an integration test crosses it."
+          },
+          "step": "Visualize"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "Service and repository, together",
+          "description": "The service is tested against a real SQLite database, so the seam between them is checked for real.",
+          "code": "import sqlite3\n\nclass OrderRepository:\n    def __init__(self, connection):\n        self.connection = connection\n        self.connection.execute(\"CREATE TABLE orders (id TEXT PRIMARY KEY, amount REAL NOT NULL)\")\n\n    def add(self, order_id, amount):\n        self.connection.execute(\"INSERT INTO orders VALUES (?, ?)\", (order_id, amount))\n\n    def total(self):\n        row = self.connection.execute(\"SELECT COALESCE(SUM(amount), 0) FROM orders\").fetchone()\n        return row[0]\n\nclass OrderService:\n    def __init__(self, repository):\n        self.repository = repository\n\n    def place(self, order_id, amount):\n        if amount <= 0:\n            raise ValueError(\"amount must be positive\")\n        self.repository.add(order_id, amount)\n\n# Integration test: real database, both classes, one assertion about the pair\nconnection = sqlite3.connect(\":memory:\")\nservice = OrderService(OrderRepository(connection))\nservice.place(\"A-1\", 40.0)\nservice.place(\"A-2\", 60.0)\n\nprint(\"total:\", service.repository.total())\n",
+          "language": "python",
+          "expectedOutput": "total: 100.0"
+        }
+      ],
+      "walkthroughs": [],
+      "challenges": [
+        {
+          "title": "Test the seam",
+          "difficulty": "Medium",
+          "instructions": "A repository and a service are given. Write an integration test that proves they work\ntogether against a real in-memory database.\n\nWrite `test_total_after_two_orders()` which:\n1. creates a `sqlite3.connect(\":memory:\")` connection,\n2. builds `CartService(CartRepository(connection))`,\n3. adds items costing 25.0 and 75.0,\n4. asserts the service's `total()` is 100.0.",
+          "starterCode": "import sqlite3\n\n\nclass CartRepository:\n    def __init__(self, connection):\n        self.connection = connection\n        self.connection.execute(\"CREATE TABLE items (name TEXT, price REAL NOT NULL)\")\n\n    def add(self, name, price):\n        self.connection.execute(\"INSERT INTO items VALUES (?, ?)\", (name, price))\n\n    def total(self):\n        return self.connection.execute(\"SELECT COALESCE(SUM(price), 0) FROM items\").fetchone()[0]\n\n\nclass CartService:\n    def __init__(self, repository):\n        self.repository = repository\n\n    def add_item(self, name, price):\n        self.repository.add(name, price)\n\n    def total(self):\n        return self.repository.total()\n\n\ndef test_total_after_two_orders():\n    pass  # TODO: wire the real pieces together and assert the total\n\n\nprint(\"starter ran\")\n",
+          "solutionCode": "import sqlite3\n\n\nclass CartRepository:\n    def __init__(self, connection):\n        self.connection = connection\n        self.connection.execute(\"CREATE TABLE items (name TEXT, price REAL NOT NULL)\")\n\n    def add(self, name, price):\n        self.connection.execute(\"INSERT INTO items VALUES (?, ?)\", (name, price))\n\n    def total(self):\n        return self.connection.execute(\"SELECT COALESCE(SUM(price), 0) FROM items\").fetchone()[0]\n\n\nclass CartService:\n    def __init__(self, repository):\n        self.repository = repository\n\n    def add_item(self, name, price):\n        self.repository.add(name, price)\n\n    def total(self):\n        return self.repository.total()\n\n\ndef test_total_after_two_orders():\n    connection = sqlite3.connect(\":memory:\")\n    service = CartService(CartRepository(connection))\n    service.add_item(\"book\", 25.0)\n    service.add_item(\"lamp\", 75.0)\n    assert service.total() == 100.0\n",
+          "hints": [
+            "`sqlite3.connect(\":memory:\")` gives a fresh database per test — no cleanup needed.",
+            "Build the repository first, then hand it to the service.",
+            "Finish with `assert service.total() == 100.0`."
+          ],
+          "testCases": [
+            {
+              "name": "the integration test passes",
+              "code": "test_total_after_two_orders()\nprint('passed')",
+              "expectedOutput": "passed"
+            },
+            {
+              "name": "it uses a real database",
+              "code": "import sqlite3\nc = sqlite3.connect(\":memory:\")\ns = CartService(CartRepository(c))\ns.add_item(\"x\", 10.0)\nprint(s.total())",
+              "expectedOutput": "10.0"
+            },
+            {
+              "name": "it would catch a broken repository",
+              "code": "original = CartRepository.total\nCartRepository.total = lambda self: 0.0\ntry:\n    test_total_after_two_orders()\n    print(\"no assertion\")\nexcept AssertionError:\n    print(\"caught it\")\nfinally:\n    CartRepository.total = original",
+              "expectedOutput": "caught it"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "What does an integration test prove that unit tests can't?",
+          "codeSnippet": null,
+          "options": [
+            "That the assumptions between units actually hold",
+            "That each function is correct",
+            "That the code is fast",
+            "That names are meaningful"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Each unit can be right while the contract between them is wrong."
+        },
+        {
+          "question": "Your unit tests all pass but the feature is broken in staging. What's the likely cause?",
+          "codeSnippet": null,
+          "options": [
+            "A mismatch at a seam between components",
+            "A syntax error",
+            "Too few comments",
+            "Slow hardware"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "That's exactly the gap integration tests are meant to close."
+        },
+        {
+          "question": "Why keep integration tests fewer than unit tests?",
+          "codeSnippet": null,
+          "options": [
+            "They're slower and more brittle, so they cost more per test",
+            "They're less important",
+            "They can't be automated",
+            "They only run in production"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Hence the pyramid shape: a wide fast base, a narrow slow top."
+        }
+      ]
+    },
+    {
+      "title": "System Testing",
+      "category": "SoftwareTesting",
+      "difficulty": "Intermediate",
+      "estimatedMinutes": 10,
+      "description": "Exercising the whole assembled system against its requirements.",
+      "orderIndex": 3,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "System test",
+            "text": "A test of the **complete, integrated system** — all components, real configuration, real infrastructure — checked against what the system was specified to do."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "Black box, whole system",
+          "data": {
+            "markdown": "System testing treats the product as a black box: in goes a request at the real boundary,\nout comes a response. Nobody reaches inside to stub a class.\n\nIt's also where the **non-functional** requirements get checked, which unit and integration\ntests never touch:\n\n- **Performance** — does the search return within 300 ms with 10,000 products?\n- **Security** — can a student reach a teacher-only endpoint?\n- **Recovery** — if the database restarts mid-request, what does the user see?\n- **Compatibility** — does it work on the browsers you promised?"
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "Levels at a glance",
+          "data": {
+            "headers": [
+              "Level",
+              "Scope",
+              "Typical question"
+            ],
+            "rows": [
+              [
+                "Unit",
+                "One function",
+                "Is this rule right?"
+              ],
+              [
+                "Integration",
+                "Two or more parts",
+                "Do these agree?"
+              ],
+              [
+                "System",
+                "The whole product",
+                "Does it meet the specification?"
+              ],
+              [
+                "Acceptance",
+                "The whole product",
+                "Does it solve the user's problem?"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "warning",
+            "text": "System tests are the slowest and most fragile to write. Keep them few and aimed at the journeys that matter most — sign-in, checkout, submit."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "The whole system, assembled, with real configuration.",
+              "Black box: tested through the same interface a user or client sees.",
+              "The level where performance, security and recovery are checked.",
+              "Few in number — slow, and sensitive to environment problems."
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Diagram",
+          "title": "A system test's reach",
+          "data": {
+            "plantUml": "@startuml\nactor Client\nrectangle \"System under test\" {\n  rectangle \"Web / API\" as W\n  rectangle \"Services\" as S\n  database \"Database\" as D\n  queue \"Message bus\" as Q\n}\nClient --> W : real request\nW --> S\nS --> D\nS --> Q\nnote bottom of D : nothing is stubbed\n@enduml",
+            "caption": "The request enters at the real boundary and travels through everything."
+          },
+          "step": "Visualize"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "A black-box system check",
+          "description": "A miniature system, exercised only through its public entry point — and timed, the way a non-functional requirement is checked.",
+          "code": "import time\n\nclass MiniSystem:\n    \"\"\"Stands in for a deployed app: routing, logic and storage behind one door.\"\"\"\n    def __init__(self):\n        self._users = {\"ana\": \"student\", \"sam\": \"teacher\"}\n        self._lessons = [\"OOP\", \"SOLID\"]\n\n    def handle(self, route, user=None):\n        if route == \"/lessons\":\n            if user not in self._users:\n                return 401, \"unauthorised\"\n            return 200, self._lessons\n        if route == \"/admin\":\n            if self._users.get(user) != \"teacher\":\n                return 403, \"forbidden\"\n            return 200, \"admin area\"\n        return 404, \"not found\"\n\nsystem = MiniSystem()\n\n# Functional: the documented journey works\nprint(system.handle(\"/lessons\", user=\"ana\"))\n\n# Security: a student must not reach a teacher-only route\nprint(system.handle(\"/admin\", user=\"ana\"))\n\n# Performance: the response budget is met\nstart = time.perf_counter()\nsystem.handle(\"/lessons\", user=\"ana\")\nelapsed_ms = (time.perf_counter() - start) * 1000\nprint(\"within budget:\", elapsed_ms < 300)\n",
+          "language": "python",
+          "expectedOutput": "(200, ['OOP', 'SOLID'])\n(403, 'forbidden')\nwithin budget: True"
+        }
+      ],
+      "walkthroughs": [],
+      "challenges": [],
+      "quiz": [
+        {
+          "question": "What distinguishes a system test from an integration test?",
+          "codeSnippet": null,
+          "options": [
+            "It exercises the complete assembled system, not just some parts",
+            "It runs faster",
+            "It replaces the database with a fake",
+            "It only tests one class"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "System testing is end-to-end, through the real boundary."
+        },
+        {
+          "question": "Which requirement is normally checked at the system level?",
+          "codeSnippet": null,
+          "options": [
+            "Response time under expected load",
+            "Whether a helper returns the right string",
+            "Whether two classes agree on a data shape",
+            "Whether a variable is named well"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Non-functional requirements need the whole system running."
+        },
+        {
+          "question": "Why keep the number of system tests small?",
+          "codeSnippet": null,
+          "options": [
+            "They're slow and sensitive to environment problems",
+            "They can't find real bugs",
+            "They require no maintenance",
+            "They replace unit tests"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "They're valuable but expensive, so aim them at the critical journeys."
+        }
+      ]
+    },
+    {
+      "title": "Acceptance Testing",
+      "category": "SoftwareTesting",
+      "difficulty": "Intermediate",
+      "estimatedMinutes": 10,
+      "description": "Does it solve the user's problem? The test the customer cares about.",
+      "orderIndex": 4,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Acceptance test",
+            "text": "A test that decides whether the software is **fit for use** — written from the user's or customer's point of view, and usually agreed before the work starts."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "Written in the language of the business",
+          "data": {
+            "markdown": "System testing asks *did we build it to specification?* Acceptance testing asks *did we\nbuild the right thing?* The audience is different, so the language is too:\n\n```gherkin\nScenario: A student cannot submit after the deadline\n  Given the assignment closed yesterday\n  When the student uploads their work\n  Then they see \"This assignment is closed\"\n  And nothing is stored\n```\n\nAnyone in the room can read that — which is the point. It doubles as the definition of done\nfor the story, agreed before a line of code is written."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "Flavours",
+          "data": {
+            "headers": [
+              "Kind",
+              "Who runs it",
+              "Question"
+            ],
+            "rows": [
+              [
+                "User acceptance (UAT)",
+                "The customer or end users",
+                "Does this work for our real process?"
+              ],
+              [
+                "Business acceptance",
+                "Product owner",
+                "Does it meet the agreed rules?"
+              ],
+              [
+                "Alpha",
+                "Internal staff",
+                "Is it usable before outsiders see it?"
+              ],
+              [
+                "Beta",
+                "Real users, limited release",
+                "Does it hold up in the wild?"
+              ],
+              [
+                "Regulatory",
+                "Auditor",
+                "Does it satisfy the rules we're bound by?"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "tip",
+            "text": "Agree the acceptance criteria before building. Written afterwards, they describe whatever was built rather than what was needed."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "Acceptance asks whether the right thing was built, not just whether it works.",
+              "Written in business language so non-developers can confirm them.",
+              "Agreed up front, they become the definition of done.",
+              "Often the last gate before release."
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Diagram",
+          "title": "Specification to acceptance",
+          "data": {
+            "plantUml": "@startuml\nstart\n:story agreed\\nwith acceptance criteria;\n:team builds;\n:unit + integration tests pass;\n:system test against the spec;\nif (criteria met?) then (yes)\n  :accepted — release;\nelse (no)\n  :back to the team;\nendif\nstop\n@enduml",
+            "caption": "The criteria written at the start decide the outcome at the end."
+          },
+          "step": "Visualize"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "Given / When / Then in code",
+          "description": "An acceptance criterion expressed as an executable scenario — the names carry the business language.",
+          "code": "from datetime import date, timedelta\n\nclass Assignment:\n    def __init__(self, closes_on):\n        self.closes_on = closes_on\n        self.submissions = []\n\n    def submit(self, student, today):\n        if today > self.closes_on:\n            return \"This assignment is closed\"\n        self.submissions.append(student)\n        return \"Submitted\"\n\ndef scenario_student_cannot_submit_after_deadline():\n    # Given the assignment closed yesterday\n    today = date(2026, 5, 10)\n    assignment = Assignment(closes_on=today - timedelta(days=1))\n\n    # When the student uploads their work\n    message = assignment.submit(\"ana\", today)\n\n    # Then they are told it is closed, and nothing is stored\n    assert message == \"This assignment is closed\"\n    assert assignment.submissions == []\n    return message\n\nprint(scenario_student_cannot_submit_after_deadline())\n",
+          "language": "python",
+          "expectedOutput": "This assignment is closed"
+        }
+      ],
+      "walkthroughs": [],
+      "challenges": [
+        {
+          "title": "Make the scenario pass",
+          "difficulty": "Medium",
+          "instructions": "The acceptance criterion was agreed with the customer:\n\n> **Given** a basket over £50\n> **When** the customer checks out\n> **Then** shipping is free\n\nImplement `shipping_cost(basket_total)`:\n\n- £50 or less → `4.99`\n- over £50 → `0.0`",
+          "starterCode": "def shipping_cost(basket_total):\n    return 4.99  # TODO: free over 50\n\n\ndef scenario_free_shipping_over_50():\n    assert shipping_cost(60.0) == 0.0\n    assert shipping_cost(50.0) == 4.99\n    return \"accepted\"\n\n\nprint(shipping_cost(60.0))\n",
+          "solutionCode": "def shipping_cost(basket_total):\n    if basket_total > 50:\n        return 0.0\n    return 4.99\n\n\ndef scenario_free_shipping_over_50():\n    assert shipping_cost(60.0) == 0.0\n    assert shipping_cost(50.0) == 4.99\n    return \"accepted\"\n",
+          "hints": [
+            "The rule is 'over £50', so £50 exactly still pays.",
+            "Return `0.0`, not `0`, so the type matches the other branch.",
+            "Run the scenario function — it asserts both sides of the boundary."
+          ],
+          "testCases": [
+            {
+              "name": "free over the threshold",
+              "code": "print(shipping_cost(60.0))",
+              "expectedOutput": "0.0"
+            },
+            {
+              "name": "exactly 50 still pays",
+              "code": "print(shipping_cost(50.0))",
+              "expectedOutput": "4.99"
+            },
+            {
+              "name": "the agreed scenario passes",
+              "code": "print(scenario_free_shipping_over_50())",
+              "expectedOutput": "accepted"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "Acceptance testing answers which question?",
+          "codeSnippet": null,
+          "options": [
+            "Did we build the right thing for the user?",
+            "Is each function correct?",
+            "Do two modules agree?",
+            "Is the code readable?"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "System testing checks the specification; acceptance checks the need behind it."
+        },
+        {
+          "question": "Why write acceptance criteria before development starts?",
+          "codeSnippet": null,
+          "options": [
+            "They become the agreed definition of done",
+            "They make the code faster",
+            "They replace unit tests",
+            "They're required by Python"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Written afterwards, they tend to describe whatever got built."
+        },
+        {
+          "question": "Why are acceptance tests written in business language?",
+          "codeSnippet": null,
+          "options": [
+            "So non-developers can read and confirm them",
+            "Because code can't express them",
+            "To make them run faster",
+            "To avoid documentation"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "The customer has to be able to agree with them."
+        }
+      ]
+    },
+    {
+      "title": "Transactions and ACID",
+      "category": "AcidPrinciples",
+      "difficulty": "Beginner",
+      "estimatedMinutes": 10,
+      "description": "What a transaction is, and the four guarantees that make it trustworthy.",
+      "orderIndex": 1,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Transaction",
+            "text": "A group of operations treated as **one unit of work**: either all of them take effect, or none do. The classic example is a bank transfer — two updates that must never happen apart."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "ACID",
+            "text": "The four guarantees a transactional database makes: **A**tomicity, **C**onsistency, **I**solation and **D**urability."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "Why it matters",
+          "data": {
+            "markdown": "Without transactions, a crash halfway through a transfer leaves money missing:\n\n```sql\nUPDATE accounts SET balance = balance - 100 WHERE id = 'A';\n-- 💥 power cut here\nUPDATE accounts SET balance = balance + 100 WHERE id = 'B';\n```\n\nWith a transaction, the database guarantees that the half-finished state never becomes\npermanent. The four letters each answer a different way that could go wrong — a crash, a\nbroken rule, another user, or a dead disk."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "The four guarantees",
+          "data": {
+            "headers": [
+              "Letter",
+              "Guarantee",
+              "The failure it prevents"
+            ],
+            "rows": [
+              [
+                "Atomicity",
+                "All operations apply, or none",
+                "A crash leaving half the work done"
+              ],
+              [
+                "Consistency",
+                "Rules hold before and after",
+                "A transaction leaving invalid data behind"
+              ],
+              [
+                "Isolation",
+                "Concurrent transactions don't interfere",
+                "Two users overwriting each other"
+              ],
+              [
+                "Durability",
+                "Committed data survives failure",
+                "A power cut losing a confirmed order"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "tip",
+            "text": "`BEGIN`, then either `COMMIT` or `ROLLBACK`. Everything between is provisional — nobody else has to see it, and nothing is permanent until the commit returns."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "A transaction is one unit of work, not one statement.",
+              "Atomicity is about crashes; isolation is about other users.",
+              "Nothing is permanent until COMMIT succeeds.",
+              "ROLLBACK undoes everything since BEGIN."
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Diagram",
+          "title": "A transaction's life",
+          "data": {
+            "plantUml": "@startuml\nstart\n:BEGIN;\n:UPDATE accounts (debit);\n:UPDATE accounts (credit);\nif (all rules satisfied?) then (yes)\n  :COMMIT;\n  :changes are durable;\nelse (no)\n  :ROLLBACK;\n  :as if nothing happened;\nendif\nstop\n@enduml",
+            "caption": "Between BEGIN and COMMIT nothing is permanent, and nothing is half-applied."
+          },
+          "step": "Visualize"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "Commit and rollback for real",
+          "description": "SQLite from Python's standard library — the transfer is attempted twice, once committed and once rolled back.",
+          "code": "import sqlite3\n\ndb = sqlite3.connect(\":memory:\")\ndb.execute(\"CREATE TABLE accounts (id TEXT PRIMARY KEY, balance INTEGER NOT NULL)\")\ndb.executemany(\"INSERT INTO accounts VALUES (?, ?)\", [(\"A\", 100), (\"B\", 0)])\ndb.commit()\n\ndef balances():\n    return dict(db.execute(\"SELECT id, balance FROM accounts ORDER BY id\").fetchall())\n\nprint(\"start:     \", balances())\n\n# A committed transfer\ndb.execute(\"BEGIN\")\ndb.execute(\"UPDATE accounts SET balance = balance - 40 WHERE id = 'A'\")\ndb.execute(\"UPDATE accounts SET balance = balance + 40 WHERE id = 'B'\")\ndb.commit()\nprint(\"after commit:\", balances())\n\n# A transfer we change our mind about\ndb.execute(\"BEGIN\")\ndb.execute(\"UPDATE accounts SET balance = balance - 1000 WHERE id = 'A'\")\nprint(\"inside txn: \", balances())\ndb.rollback()\nprint(\"after rollback:\", balances())\n",
+          "language": "python",
+          "expectedOutput": "start:      {'A': 100, 'B': 0}\nafter commit: {'A': 60, 'B': 40}\ninside txn:  {'A': -940, 'B': 40}\nafter rollback: {'A': 60, 'B': 40}"
+        }
+      ],
+      "walkthroughs": [
+        {
+          "exampleTitle": "Commit and rollback for real",
+          "steps": [
+            {
+              "match": "db.executemany(\"INSERT INTO accounts VALUES (?, ?)\"",
+              "title": "Two accounts",
+              "explanation": "A holds 100, B holds nothing. This setup is committed, so it's the state we'll keep returning to.",
+              "variables": [
+                {
+                  "name": "A",
+                  "value": "100"
+                },
+                {
+                  "name": "B",
+                  "value": "0"
+                }
+              ]
+            },
+            {
+              "match": "db.execute(\"BEGIN\")",
+              "title": "Open a transaction",
+              "explanation": "From here, changes are provisional. Nothing another connection can see, nothing permanent.",
+              "output": "start:      {'A': 100, 'B': 0}",
+              "variables": []
+            },
+            {
+              "match": "db.execute(\"UPDATE accounts SET balance = balance - 40 WHERE id = 'A'\")",
+              "title": "Debit one side",
+              "explanation": "Half the transfer. If the process died right now, atomicity means this half would never survive.",
+              "variables": []
+            },
+            {
+              "match": "db.commit()",
+              "title": "Make it permanent",
+              "explanation": "Both updates land together. Once commit returns, durability says they survive a crash.",
+              "output": "start:      {'A': 100, 'B': 0}\nafter commit: {'A': 60, 'B': 40}",
+              "variables": [
+                {
+                  "name": "A",
+                  "value": "60"
+                },
+                {
+                  "name": "B",
+                  "value": "40"
+                }
+              ]
+            },
+            {
+              "match": "db.execute(\"UPDATE accounts SET balance = balance - 1000 WHERE id = 'A'\")",
+              "title": "A change we regret",
+              "explanation": "Inside the transaction the balance really does read -940 — the rule hasn't been enforced yet.",
+              "predict": "After the rollback, what will A hold?",
+              "answer": "60 — the rollback discards everything since BEGIN.",
+              "variables": [
+                {
+                  "name": "A (uncommitted)",
+                  "value": "-940"
+                }
+              ]
+            },
+            {
+              "match": "db.rollback()",
+              "title": "Undo everything since BEGIN",
+              "explanation": "The balance returns to 60. The database behaves as though the transaction never happened.",
+              "output": "start:      {'A': 100, 'B': 0}\nafter commit: {'A': 60, 'B': 40}\ninside txn:  {'A': -940, 'B': 40}\nafter rollback: {'A': 60, 'B': 40}",
+              "variables": [
+                {
+                  "name": "A",
+                  "value": "60"
+                },
+                {
+                  "name": "B",
+                  "value": "40"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "challenges": [],
+      "quiz": [
+        {
+          "question": "What is a transaction?",
+          "codeSnippet": null,
+          "options": [
+            "A group of operations that all apply or none do",
+            "A single SQL statement",
+            "A database backup",
+            "A connection to the database"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "The unit of work can span many statements."
+        },
+        {
+          "question": "When does a change become permanent?",
+          "codeSnippet": null,
+          "options": [
+            "When COMMIT succeeds",
+            "As soon as UPDATE runs",
+            "When the connection closes",
+            "After the next SELECT"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Before the commit, everything is provisional."
+        },
+        {
+          "question": "Which letter covers 'another user changed the same row at the same time'?",
+          "codeSnippet": null,
+          "options": [
+            "Isolation",
+            "Atomicity",
+            "Durability",
+            "Consistency"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Isolation governs how concurrent transactions affect each other."
+        }
+      ]
+    },
+    {
+      "title": "Atomicity",
+      "category": "AcidPrinciples",
+      "difficulty": "Beginner",
+      "estimatedMinutes": 10,
+      "description": "All or nothing — why a crash can never leave half a transfer behind.",
+      "orderIndex": 2,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Atomicity",
+            "text": "A transaction is **indivisible**: every operation inside it takes effect, or none of them do. There is no state in which half the work is permanent."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "How databases deliver it",
+          "data": {
+            "markdown": "The database writes what it is *about to* do before it does it — a **write-ahead log**. If\nthe process dies mid-transaction, recovery reads the log and undoes anything belonging to a\ntransaction that never committed.\n\nThat's why atomicity survives a power cut: the proof of intent reaches durable storage before\nthe change does.\n\nThe rule for application code is simpler: put everything that must happen together inside\none transaction. Splitting a transfer across two transactions throws atomicity away, however\ngood the database is."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "Atomic or not?",
+          "data": {
+            "headers": [
+              "Scenario",
+              "Atomic?",
+              "Why"
+            ],
+            "rows": [
+              [
+                "Two UPDATEs in one transaction",
+                "Yes",
+                "They commit together or not at all"
+              ],
+              [
+                "Two UPDATEs in separate transactions",
+                "No",
+                "The first can commit and the second fail"
+              ],
+              [
+                "UPDATE plus an email send",
+                "No",
+                "The email isn't under the database's control"
+              ],
+              [
+                "A single UPDATE touching 1000 rows",
+                "Yes",
+                "One statement is its own transaction"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "warning",
+            "text": "Side effects outside the database — emails, payments, webhooks — are not covered by atomicity. If the transaction rolls back, the email has still been sent."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "All or nothing, with no visible half-way state.",
+              "Delivered by a write-ahead log plus recovery.",
+              "Group everything that must succeed together into one transaction.",
+              "External side effects sit outside the guarantee."
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Diagram",
+          "title": "Crash during a transfer",
+          "data": {
+            "plantUml": "@startuml\nparticipant App\nparticipant DB\nApp -> DB : BEGIN\nApp -> DB : debit A 100\nnote right of DB : logged,\\nnot permanent\nApp -> DB : credit B 100\nDB -> DB : 💥 crash before COMMIT\n... restart ...\nDB -> DB : recovery undoes\\nthe uncommitted work\nnote right of DB : A still has its 100\n@enduml",
+            "caption": "Without the commit, recovery removes every trace of the transaction."
+          },
+          "step": "Visualize"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "A failure rolls the whole thing back",
+          "description": "The second update breaks a constraint, so the first one is undone too — the money never vanishes.",
+          "code": "import sqlite3\n\ndb = sqlite3.connect(\":memory:\")\ndb.execute(\"\"\"CREATE TABLE accounts (\n                 id TEXT PRIMARY KEY,\n                 balance INTEGER NOT NULL CHECK (balance >= 0))\"\"\")\ndb.executemany(\"INSERT INTO accounts VALUES (?, ?)\", [(\"A\", 100), (\"B\", 50)])\ndb.commit()\n\ndef balances():\n    return dict(db.execute(\"SELECT id, balance FROM accounts ORDER BY id\").fetchall())\n\ntry:\n    db.execute(\"BEGIN\")\n    db.execute(\"UPDATE accounts SET balance = balance + 500 WHERE id = 'B'\")   # succeeds\n    db.execute(\"UPDATE accounts SET balance = balance - 500 WHERE id = 'A'\")   # violates CHECK\n    db.commit()\nexcept sqlite3.IntegrityError as exc:\n    db.rollback()\n    print(\"rejected:\", exc)\n\nprint(\"balances unchanged:\", balances())\n",
+          "language": "python",
+          "expectedOutput": "rejected: CHECK constraint failed: balance >= 0\nbalances unchanged: {'A': 100, 'B': 50}"
+        }
+      ],
+      "walkthroughs": [],
+      "challenges": [
+        {
+          "title": "Keep the transfer atomic",
+          "difficulty": "Medium",
+          "instructions": "`transfer` currently commits each side separately, so a failure can leave money missing.\nMake it atomic.\n\nWrite `transfer(db, source, target, amount)` that:\n1. does both updates inside one transaction,\n2. commits when both succeed and returns `\"ok\"`,\n3. rolls back and returns `\"failed\"` if anything raises (the table has `CHECK (balance >= 0)`).",
+          "starterCode": "import sqlite3\n\n\ndef new_db():\n    db = sqlite3.connect(\":memory:\")\n    db.execute(\"CREATE TABLE accounts (id TEXT PRIMARY KEY, balance INTEGER NOT NULL CHECK (balance >= 0))\")\n    db.executemany(\"INSERT INTO accounts VALUES (?, ?)\", [(\"A\", 100), (\"B\", 0)])\n    db.commit()\n    return db\n\n\ndef transfer(db, source, target, amount):\n    # Not atomic: the debit is committed before the credit is attempted\n    db.execute(\"UPDATE accounts SET balance = balance - ? WHERE id = ?\", (amount, source))\n    db.commit()\n    db.execute(\"UPDATE accounts SET balance = balance + ? WHERE id = ?\", (amount, target))\n    db.commit()\n    return \"ok\"\n\n\ndb = new_db()\nprint(transfer(db, \"A\", \"B\", 40))\n",
+          "solutionCode": "import sqlite3\n\n\ndef new_db():\n    db = sqlite3.connect(\":memory:\")\n    db.execute(\"CREATE TABLE accounts (id TEXT PRIMARY KEY, balance INTEGER NOT NULL CHECK (balance >= 0))\")\n    db.executemany(\"INSERT INTO accounts VALUES (?, ?)\", [(\"A\", 100), (\"B\", 0)])\n    db.commit()\n    return db\n\n\ndef transfer(db, source, target, amount):\n    try:\n        db.execute(\"BEGIN\")\n        db.execute(\"UPDATE accounts SET balance = balance - ? WHERE id = ?\", (amount, source))\n        db.execute(\"UPDATE accounts SET balance = balance + ? WHERE id = ?\", (amount, target))\n        db.commit()\n        return \"ok\"\n    except Exception:\n        db.rollback()\n        return \"failed\"\n",
+          "hints": [
+            "Open with `db.execute(\"BEGIN\")` and commit only after both updates.",
+            "Wrap the whole thing in try/except so a constraint failure can roll back.",
+            "The CHECK constraint fires on overdraft — that's the failure path to handle."
+          ],
+          "testCases": [
+            {
+              "name": "a valid transfer moves the money",
+              "code": "db = new_db()\nprint(transfer(db, \"A\", \"B\", 40))\nprint(dict(db.execute(\"SELECT id, balance FROM accounts ORDER BY id\").fetchall()))",
+              "expectedOutput": "ok\n{'A': 60, 'B': 40}"
+            },
+            {
+              "name": "an overdraft is refused",
+              "code": "db = new_db()\nprint(transfer(db, \"A\", \"B\", 500))",
+              "expectedOutput": "failed"
+            },
+            {
+              "name": "a failed transfer leaves balances untouched",
+              "code": "db = new_db()\ntransfer(db, \"A\", \"B\", 500)\nprint(dict(db.execute(\"SELECT id, balance FROM accounts ORDER BY id\").fetchall()))",
+              "expectedOutput": "{'A': 100, 'B': 0}"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "What does atomicity guarantee?",
+          "codeSnippet": null,
+          "options": [
+            "Every operation in the transaction applies, or none does",
+            "Each statement runs as fast as possible",
+            "Data survives a disk failure",
+            "Users can't see each other's changes"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "No visible half-finished state."
+        },
+        {
+          "question": "A transfer is split across two separate transactions. What has been lost?",
+          "codeSnippet": null,
+          "options": [
+            "Atomicity — the first can commit while the second fails",
+            "Durability",
+            "Nothing",
+            "Consistency only"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "The unit of work must be one transaction."
+        },
+        {
+          "question": "Why isn't a confirmation email covered by atomicity?",
+          "codeSnippet": null,
+          "options": [
+            "It happens outside the database's control and can't be rolled back",
+            "Emails are too slow",
+            "SMTP has no transactions by design",
+            "It is covered, if sent before COMMIT"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "External side effects need their own handling, like an outbox."
+        }
+      ]
+    },
+    {
+      "title": "Consistency",
+      "category": "AcidPrinciples",
+      "difficulty": "Beginner",
+      "estimatedMinutes": 10,
+      "description": "Every transaction moves the database from one valid state to another.",
+      "orderIndex": 3,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Consistency",
+            "text": "A transaction takes the database from one **valid state** to another. Rules declared in the schema — keys, constraints, types — hold before it starts and after it finishes."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "Where the rules live",
+          "data": {
+            "markdown": "Consistency is a partnership. The database enforces what it was told:\n\n```sql\nbalance INTEGER NOT NULL CHECK (balance >= 0)\ncustomer_id REFERENCES customers(id)\nUNIQUE (email)\n```\n\nand the application enforces what the schema can't express — \"a refund can't exceed the\noriginal payment\", \"only a teacher may publish\".\n\nRules kept only in application code are the ones that eventually get broken: by a second\nservice, a migration script, or someone at a SQL prompt. Anything you can declare in the\nschema, declare there."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "Who enforces what",
+          "data": {
+            "headers": [
+              "Rule",
+              "Enforced by",
+              "Mechanism"
+            ],
+            "rows": [
+              [
+                "Balance can't go negative",
+                "Database",
+                "CHECK constraint"
+              ],
+              [
+                "Every order has a real customer",
+                "Database",
+                "FOREIGN KEY"
+              ],
+              [
+                "Email addresses are unique",
+                "Database",
+                "UNIQUE index"
+              ],
+              [
+                "Refund ≤ original payment",
+                "Application",
+                "Domain logic in a transaction"
+              ],
+              [
+                "Only teachers publish lessons",
+                "Application",
+                "Authorisation check"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "warning",
+            "text": "Consistency in ACID is not the C in CAP. Here it means *the rules hold*; in CAP it means *every replica answers the same*. Same word, different promise."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "A transaction never leaves the database in an invalid state.",
+              "The schema enforces what it can; the application covers the rest.",
+              "A violated constraint aborts the transaction — the rest is rolled back.",
+              "ACID consistency ≠ CAP consistency."
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Diagram",
+          "title": "Valid states only",
+          "data": {
+            "plantUml": "@startuml\nrectangle \"Valid state\\nA=100  B=50\" as S1 #E8EAD4\nrectangle \"Invalid\\nA=-400\" as BAD #FFE8E6\nrectangle \"Valid state\\nA=60  B=90\" as S2 #E8EAD4\nS1 -right-> S2 : committed transaction\nS1 -down-> BAD : rejected by CHECK\nnote bottom of BAD : never reachable\\nfrom a committed transaction\n@enduml",
+            "caption": "The database refuses to come to rest in a state that breaks its rules."
+          },
+          "step": "Visualize"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "Constraints doing the enforcing",
+          "description": "A foreign key and a unique index reject invalid writes — no application code involved.",
+          "code": "import sqlite3\n\ndb = sqlite3.connect(\":memory:\")\ndb.execute(\"PRAGMA foreign_keys = ON\")\ndb.execute(\"CREATE TABLE customers (id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL)\")\ndb.execute(\"\"\"CREATE TABLE orders (\n                 id TEXT PRIMARY KEY,\n                 customer_id TEXT NOT NULL REFERENCES customers(id),\n                 amount INTEGER NOT NULL CHECK (amount > 0))\"\"\")\ndb.execute(\"INSERT INTO customers VALUES ('c1', 'ana@example.com')\")\ndb.commit()\n\ndef attempt(label, sql, params=()):\n    try:\n        db.execute(sql, params)\n        db.commit()\n        print(f\"{label}: accepted\")\n    except sqlite3.IntegrityError as exc:\n        db.rollback()\n        print(f\"{label}: rejected ({exc})\")\n\nattempt(\"valid order    \", \"INSERT INTO orders VALUES ('o1', 'c1', 25)\")\nattempt(\"unknown customer\", \"INSERT INTO orders VALUES ('o2', 'ghost', 25)\")\nattempt(\"zero amount    \", \"INSERT INTO orders VALUES ('o3', 'c1', 0)\")\nattempt(\"duplicate email\", \"INSERT INTO customers VALUES ('c2', 'ana@example.com')\")\n",
+          "language": "python",
+          "expectedOutput": "valid order    : accepted\nunknown customer: rejected (FOREIGN KEY constraint failed)\nzero amount    : rejected (CHECK constraint failed: amount > 0)\nduplicate email: rejected (UNIQUE constraint failed: customers.email)"
+        }
+      ],
+      "walkthroughs": [],
+      "challenges": [],
+      "quiz": [
+        {
+          "question": "What does consistency guarantee?",
+          "codeSnippet": null,
+          "options": [
+            "Each transaction leaves the database in a valid state",
+            "Reads are always fast",
+            "Every replica has identical data",
+            "Transactions never block"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Declared rules hold before and after every transaction."
+        },
+        {
+          "question": "Where should 'every order belongs to a real customer' be enforced?",
+          "codeSnippet": null,
+          "options": [
+            "In the schema, as a foreign key",
+            "In the user interface",
+            "In a nightly cleanup job",
+            "In documentation"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "A constraint can't be bypassed by another service or a manual query."
+        },
+        {
+          "question": "ACID consistency differs from CAP consistency because…",
+          "codeSnippet": null,
+          "options": [
+            "ACID means rules hold; CAP means replicas agree",
+            "They are the same thing",
+            "ACID applies only to NoSQL",
+            "CAP consistency is about constraints"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "The shared word causes a lot of confusion."
+        }
+      ]
+    },
+    {
+      "title": "Isolation",
+      "category": "AcidPrinciples",
+      "difficulty": "Intermediate",
+      "estimatedMinutes": 12,
+      "description": "Concurrent transactions shouldn't trip over each other — and the levels that decide how much they can.",
+      "orderIndex": 4,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Isolation",
+            "text": "Concurrent transactions behave as if they ran **one after another**. How strictly that's enforced is set by the isolation level."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "The anomalies",
+          "data": {
+            "markdown": "Relax isolation and specific problems appear, each with a name:\n\n- **Dirty read** — you read a change another transaction hasn't committed, and it then rolls back.\n- **Non-repeatable read** — you read a row twice in one transaction and get different values.\n- **Phantom read** — you run the same query twice and the second returns extra rows.\n- **Lost update** — two transactions read 10, both write 11, and one increment disappears.\n\nStricter levels remove more of these, at the cost of more locking and less concurrency. The\npractical default in most databases is **Read Committed**; step up when a calculation must be\nstable across several reads."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "Isolation levels",
+          "data": {
+            "headers": [
+              "Level",
+              "Dirty read",
+              "Non-repeatable",
+              "Phantom"
+            ],
+            "rows": [
+              [
+                "Read Uncommitted",
+                "Possible",
+                "Possible",
+                "Possible"
+              ],
+              [
+                "Read Committed",
+                "Prevented",
+                "Possible",
+                "Possible"
+              ],
+              [
+                "Repeatable Read",
+                "Prevented",
+                "Prevented",
+                "Possible"
+              ],
+              [
+                "Serializable",
+                "Prevented",
+                "Prevented",
+                "Prevented"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "tip",
+            "text": "The classic lost update — read, compute, write — is best avoided by letting the database do the arithmetic: `SET quantity = quantity - 1` instead of writing a value you calculated earlier."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "Isolation is about concurrency, not crashes.",
+              "Each level removes specific anomalies and costs some concurrency.",
+              "Serializable behaves as if transactions ran one at a time.",
+              "Prefer in-place arithmetic over read-modify-write."
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Diagram",
+          "title": "A lost update",
+          "data": {
+            "plantUml": "@startuml\nparticipant \"Txn 1\" as T1\nparticipant DB\nparticipant \"Txn 2\" as T2\nT1 -> DB : read stock = 10\nT2 -> DB : read stock = 10\nT1 -> DB : write stock = 9\nT2 -> DB : write stock = 9\nnote over DB : two sales,\\none unit deducted\n@enduml",
+            "caption": "Both transactions read the same value, so the second write erases the first."
+          },
+          "step": "Visualize"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "Uncommitted work stays private",
+          "description": "Two connections to the same database file: one writes without committing, the other can't see it.",
+          "code": "import os, sqlite3, tempfile\n\npath = os.path.join(tempfile.mkdtemp(), \"shop.db\")\nwriter = sqlite3.connect(path)\nwriter.execute(\"CREATE TABLE stock (item TEXT PRIMARY KEY, quantity INTEGER NOT NULL)\")\nwriter.execute(\"INSERT INTO stock VALUES ('lamp', 10)\")\nwriter.commit()\n\nreader = sqlite3.connect(path)\n\ndef quantity(conn):\n    return conn.execute(\"SELECT quantity FROM stock WHERE item = 'lamp'\").fetchone()[0]\n\nwriter.execute(\"BEGIN\")\nwriter.execute(\"UPDATE stock SET quantity = 3 WHERE item = 'lamp'\")\n\nprint(\"writer sees:\", quantity(writer))   # its own uncommitted change\nprint(\"reader sees:\", quantity(reader))   # the committed value only\n\nwriter.commit()\nprint(\"after commit, reader sees:\", quantity(reader))\n",
+          "language": "python",
+          "expectedOutput": "writer sees: 3\nreader sees: 10\nafter commit, reader sees: 3"
+        }
+      ],
+      "walkthroughs": [],
+      "challenges": [
+        {
+          "title": "Avoid the lost update",
+          "difficulty": "Medium",
+          "instructions": "`sell_one` reads the quantity, subtracts in Python, then writes the result back — the pattern\nthat loses updates when two sales overlap.\n\nRewrite it so the database does the arithmetic:\n\n1. A single `UPDATE` that subtracts in place, only when stock remains\n   (`WHERE item = ? AND quantity > 0`).\n2. Return `True` when a unit was sold (one row changed), `False` when it wasn't.",
+          "starterCode": "import sqlite3\n\n\ndef new_db():\n    db = sqlite3.connect(\":memory:\")\n    db.execute(\"CREATE TABLE stock (item TEXT PRIMARY KEY, quantity INTEGER NOT NULL)\")\n    db.execute(\"INSERT INTO stock VALUES ('lamp', 2)\")\n    db.commit()\n    return db\n\n\ndef sell_one(db, item):\n    # Read-modify-write: two overlapping sales can both read the same value\n    current = db.execute(\"SELECT quantity FROM stock WHERE item = ?\", (item,)).fetchone()[0]\n    if current <= 0:\n        return False\n    db.execute(\"UPDATE stock SET quantity = ? WHERE item = ?\", (current - 1, item))\n    db.commit()\n    return True\n\n\ndb = new_db()\nprint(sell_one(db, \"lamp\"))\n",
+          "solutionCode": "import sqlite3\n\n\ndef new_db():\n    db = sqlite3.connect(\":memory:\")\n    db.execute(\"CREATE TABLE stock (item TEXT PRIMARY KEY, quantity INTEGER NOT NULL)\")\n    db.execute(\"INSERT INTO stock VALUES ('lamp', 2)\")\n    db.commit()\n    return db\n\n\ndef sell_one(db, item):\n    cursor = db.execute(\n        \"UPDATE stock SET quantity = quantity - 1 WHERE item = ? AND quantity > 0\", (item,))\n    db.commit()\n    return cursor.rowcount == 1\n",
+          "hints": [
+            "`UPDATE ... SET quantity = quantity - 1` lets the database read and write atomically.",
+            "Add `AND quantity > 0` so it can't go negative.",
+            "`cursor.rowcount` tells you whether a row actually changed."
+          ],
+          "testCases": [
+            {
+              "name": "a sale succeeds",
+              "code": "db = new_db()\nprint(sell_one(db, \"lamp\"))",
+              "expectedOutput": "True"
+            },
+            {
+              "name": "stock runs out and then refuses",
+              "code": "db = new_db()\nprint(sell_one(db, \"lamp\"), sell_one(db, \"lamp\"), sell_one(db, \"lamp\"))",
+              "expectedOutput": "True True False"
+            },
+            {
+              "name": "the database does the arithmetic",
+              "code": "class Spy:\n    def __init__(self, inner):\n        self.inner, self.sql = inner, []\n    def execute(self, sql, *args):\n        self.sql.append(sql)\n        return self.inner.execute(sql, *args)\n    def commit(self):\n        return self.inner.commit()\n\nspy = Spy(new_db())\nsell_one(spy, \"lamp\")\nin_sql = any(\"quantity - 1\" in s or \"quantity-1\" in s for s in spy.sql)\nreads  = sum(1 for s in spy.sql if s.strip().upper().startswith(\"SELECT\"))\nprint(in_sql, reads)",
+              "expectedOutput": "True 0"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "What problem does isolation address?",
+          "codeSnippet": null,
+          "options": [
+            "Concurrent transactions interfering with each other",
+            "Crashes during a write",
+            "Disks failing",
+            "Invalid data shapes"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "It governs what concurrent transactions can see of each other."
+        },
+        {
+          "question": "A dirty read means you read data that…",
+          "codeSnippet": null,
+          "options": [
+            "another transaction hasn't committed yet",
+            "was deleted long ago",
+            "is in a different table",
+            "failed a constraint"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "If that transaction rolls back, you acted on something that never existed."
+        },
+        {
+          "question": "Why prefer `SET quantity = quantity - 1` over reading then writing?",
+          "codeSnippet": null,
+          "options": [
+            "The database does it atomically, so no update is lost",
+            "It is easier to read",
+            "It avoids using an index",
+            "It works without a transaction"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Read-modify-write in application code is where lost updates come from."
+        }
+      ]
+    },
+    {
+      "title": "Durability",
+      "category": "AcidPrinciples",
+      "difficulty": "Intermediate",
+      "estimatedMinutes": 10,
+      "description": "Once committed, always committed — even if the power goes out a moment later.",
+      "orderIndex": 5,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Durability",
+            "text": "Once a transaction has committed, its changes **survive** anything short of destroying the storage — process crash, operating system panic, power cut."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "How the promise is kept",
+          "data": {
+            "markdown": "The database doesn't rely on data reaching its final place in the table. It writes the\nintent to a **log** and forces that log to disk — an `fsync` — before telling you the commit\nsucceeded. On restart, recovery replays the log and finishes the job.\n\nThat `fsync` is why commits cost real time: the database is waiting for the hardware to\nconfirm the bytes are safe. Turning it off makes writes dramatically faster and quietly\nremoves the guarantee.\n\nDurability has limits worth knowing: it covers the storage you committed to. A fire in the\nbuilding is answered by **replication and backups**, not by ACID."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "What survives what",
+          "data": {
+            "headers": [
+              "Failure",
+              "Survives?",
+              "Thanks to"
+            ],
+            "rows": [
+              [
+                "Application crash",
+                "Yes",
+                "The log is already on disk"
+              ],
+              [
+                "Operating system crash",
+                "Yes",
+                "fsync happened before commit returned"
+              ],
+              [
+                "Power cut",
+                "Yes",
+                "Recovery replays the log on restart"
+              ],
+              [
+                "Disk destroyed",
+                "No",
+                "Needs replication or backups"
+              ],
+              [
+                "Commit never returned",
+                "Unknown",
+                "It may or may not have landed — retry safely"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "warning",
+            "text": "If a commit times out, you don't know whether it succeeded. Make the operation idempotent — a unique key on the request id — so a retry can't apply it twice."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "Durability starts the moment COMMIT returns, not when UPDATE runs.",
+              "A forced write to the log (fsync) is what makes it true.",
+              "It covers the local storage — replication covers losing the machine.",
+              "An unanswered commit is genuinely uncertain; design retries to be safe."
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Diagram",
+          "title": "Commit, then crash",
+          "data": {
+            "plantUml": "@startuml\nparticipant App\nparticipant DB\nparticipant \"Write-ahead log\" as L\nApp -> DB : COMMIT\nDB -> L : write + fsync\nL --> DB : on disk\nDB --> App : committed ✓\nApp -> DB : 💥 power cut\n... restart ...\nDB -> L : read log\nDB -> DB : replay committed work\nnote right of DB : the change is still there\n@enduml",
+            "caption": "The commit only returns after the log is safely on disk."
+          },
+          "step": "Visualize"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "Surviving a 'crash'",
+          "description": "Data is committed to a file-backed database; the connection is then abandoned without cleanup, and a fresh connection still finds it.",
+          "code": "import os, sqlite3, tempfile\n\npath = os.path.join(tempfile.mkdtemp(), \"orders.db\")\n\n# A session that commits, then disappears abruptly\nsession = sqlite3.connect(path)\nsession.execute(\"CREATE TABLE orders (id TEXT PRIMARY KEY, amount INTEGER)\")\nsession.execute(\"INSERT INTO orders VALUES ('o1', 25)\")\nsession.commit()\n\nsession.execute(\"INSERT INTO orders VALUES ('o2', 99)\")   # never committed\ndel session                                               # stands in for a crash\n\n# A new process opens the same file\nrecovered = sqlite3.connect(path)\nrows = recovered.execute(\"SELECT id, amount FROM orders ORDER BY id\").fetchall()\nprint(\"after recovery:\", rows)\n",
+          "language": "python",
+          "expectedOutput": "after recovery: [('o1', 25)]"
+        }
+      ],
+      "walkthroughs": [],
+      "challenges": [],
+      "quiz": [
+        {
+          "question": "When does durability take effect?",
+          "codeSnippet": null,
+          "options": [
+            "Once COMMIT has returned successfully",
+            "As soon as the UPDATE statement runs",
+            "When the connection closes",
+            "After a nightly backup"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Before the commit returns, nothing is promised."
+        },
+        {
+          "question": "What makes durability possible?",
+          "codeSnippet": null,
+          "options": [
+            "Forcing the write-ahead log to disk before confirming the commit",
+            "Keeping data in memory",
+            "Running on an SSD",
+            "Using large transactions"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "The fsync is the moment the promise becomes real."
+        },
+        {
+          "question": "A commit times out with no answer. What's the safe assumption?",
+          "codeSnippet": null,
+          "options": [
+            "It may or may not have applied — make retries idempotent",
+            "It definitely failed",
+            "It definitely succeeded",
+            "The database is corrupt"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Uncertainty is why request ids and unique keys matter."
+        }
+      ]
     }
   ]
 }
