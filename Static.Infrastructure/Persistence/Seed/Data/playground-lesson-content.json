@@ -6644,6 +6644,1462 @@
           "explanation": "Uncertainty is why request ids and unique keys matter."
         }
       ]
+    },
+    {
+      "title": "Test-Driven Development (TDD)",
+      "category": "EngineeringPractices",
+      "difficulty": "Intermediate",
+      "estimatedMinutes": 12,
+      "description": "Red, green, refactor — letting a failing test drive the next line of code.",
+      "orderIndex": 1,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Test-Driven Development",
+            "text": "Writing a **failing test first**, then the simplest code that passes it, then improving the design while the test stays green. The test comes before the implementation, always."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "The three laws",
+          "data": {
+            "markdown": "Robert C. Martin states TDD as three rules:\n\n1. Write no production code until you have a failing test.\n2. Write no more of a test than is enough to fail.\n3. Write no more production code than is enough to pass.\n\nFollow them and you work in cycles of a minute or two. The point isn't test coverage — that's\na side effect. The point is **design pressure**: code that's hard to test is usually code\nwith too many dependencies, and TDD makes you feel that immediately rather than a month later."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "The cycle",
+          "data": {
+            "headers": [
+              "Phase",
+              "You write",
+              "The bar is"
+            ],
+            "rows": [
+              [
+                "Red",
+                "A test for behaviour that doesn't exist",
+                "It fails for the right reason"
+              ],
+              [
+                "Green",
+                "The simplest code that passes",
+                "Ugly is fine here"
+              ],
+              [
+                "Refactor",
+                "No new behaviour — only structure",
+                "Tests stay green throughout"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "warning",
+            "text": "A test that passes the moment you write it has told you nothing. Watch it fail first, or you don't know it can."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "Red, green, refactor — in small, quick cycles.",
+              "The failing test proves the test itself works.",
+              "In green, simplest beats cleverest; clean up in refactor.",
+              "Hard-to-test code is a design signal, not a testing problem."
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Diagram",
+          "title": "Red, green, refactor",
+          "data": {
+            "plantUml": "@startuml\nstart\n:write a failing test;\nnote right: RED\n:write just enough code;\nnote right: GREEN\n:improve the design;\nnote right: REFACTOR\n:tests still green?;\nstop\n@enduml",
+            "caption": "Each loop adds one small piece of behaviour."
+          },
+          "step": "Visualize"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "One TDD cycle",
+          "description": "A FizzBuzz rule grown test-first: the test fails, the simplest code passes, then the design improves with the test still green.",
+          "code": "# RED — the test exists before the function does\ndef test_three_is_fizz():\n    assert fizzbuzz(3) == \"Fizz\"\n\ntry:\n    test_three_is_fizz()\nexcept NameError as exc:\n    print(\"red:\", exc)\n\n# GREEN — the simplest thing that passes\ndef fizzbuzz(n):\n    return \"Fizz\"\n\ntest_three_is_fizz()\nprint(\"green: first test passes\")\n\n# RED again — a second test the naive version can't satisfy\ndef test_one_is_one():\n    assert fizzbuzz(1) == \"1\"\n\ntry:\n    test_one_is_one()\nexcept AssertionError:\n    print(\"red: the shortcut no longer holds\")\n\n# GREEN — now the real rule earns its place\ndef fizzbuzz(n):\n    return \"Fizz\" if n % 3 == 0 else str(n)\n\ntest_three_is_fizz()\ntest_one_is_one()\nprint(\"green: both tests pass\")\n",
+          "language": "python",
+          "expectedOutput": "red: name 'fizzbuzz' is not defined\ngreen: first test passes\nred: the shortcut no longer holds\ngreen: both tests pass"
+        }
+      ],
+      "walkthroughs": [
+        {
+          "exampleTitle": "One TDD cycle",
+          "steps": [
+            {
+              "match": "def test_three_is_fizz():",
+              "title": "Write the test first",
+              "explanation": "The function it calls doesn't exist yet. That's deliberate — the test defines what we're about to build.",
+              "variables": []
+            },
+            {
+              "match": "except NameError as exc:",
+              "title": "Watch it fail (RED)",
+              "explanation": "The failure proves the test actually runs and actually checks something.",
+              "output": "red: name 'fizzbuzz' is not defined",
+              "variables": []
+            },
+            {
+              "match": "    return \"Fizz\"",
+              "title": "Simplest possible pass (GREEN)",
+              "explanation": "Obviously incomplete — and that's fine. TDD says write no more than the test demands; the next test will force more.",
+              "predict": "Is returning a constant cheating?",
+              "answer": "No — it's the smallest step. The next test immediately rules it out.",
+              "variables": []
+            },
+            {
+              "match": "def test_one_is_one():",
+              "title": "A test the shortcut can't satisfy",
+              "explanation": "This is how the real rule gets forced into existence, one example at a time.",
+              "output": "red: name 'fizzbuzz' is not defined\ngreen: first test passes",
+              "variables": []
+            },
+            {
+              "match": "    return \"Fizz\" if n % 3 == 0 else str(n)",
+              "title": "Generalise (GREEN again)",
+              "explanation": "Now the implementation covers both cases, because two tests pin it down.",
+              "variables": [
+                {
+                  "name": "fizzbuzz(3)",
+                  "value": "\"Fizz\""
+                },
+                {
+                  "name": "fizzbuzz(1)",
+                  "value": "\"1\""
+                }
+              ]
+            },
+            {
+              "match": "print(\"green: both tests pass\")",
+              "title": "Cycle complete",
+              "explanation": "Both tests pass and the code is as simple as the tests allow.",
+              "output": "red: name 'fizzbuzz' is not defined\ngreen: first test passes\nred: the shortcut no longer holds\ngreen: both tests pass",
+              "variables": []
+            }
+          ]
+        }
+      ],
+      "challenges": [
+        {
+          "title": "Drive it with tests",
+          "difficulty": "Medium",
+          "instructions": "Grow a `roman(number)` function test-first. The tests are written for you — make them pass\nwith the simplest code that works.\n\n- `roman(1)` → `\"I\"`\n- `roman(4)` → `\"IV\"`\n- `roman(9)` → `\"IX\"`\n- `roman(14)` → `\"XIV\"`\n\nA value-and-symbol table walked from largest to smallest handles all of them.",
+          "starterCode": "def roman(number):\n    return \"\"  # TODO: make the tests pass\n\n\ndef test_one():\n    assert roman(1) == \"I\"\n\n\ndef test_four():\n    assert roman(4) == \"IV\"\n\n\nprint(roman(4))\n",
+          "solutionCode": "def roman(number):\n    values = [(10, \"X\"), (9, \"IX\"), (5, \"V\"), (4, \"IV\"), (1, \"I\")]\n    result = \"\"\n    for value, symbol in values:\n        while number >= value:\n            result += symbol\n            number -= value\n    return result\n\n\ndef test_one():\n    assert roman(1) == \"I\"\n\n\ndef test_four():\n    assert roman(4) == \"IV\"\n",
+          "hints": [
+            "Start with the smallest step: make `roman(1)` return \"I\" and nothing more.",
+            "Add the subtractive pairs (4 → IV, 9 → IX) as their own entries in the table.",
+            "Walk the table from largest to smallest, subtracting while the value still fits."
+          ],
+          "testCases": [
+            {
+              "name": "single symbols",
+              "code": "print(roman(1), roman(5), roman(10))",
+              "expectedOutput": "I V X"
+            },
+            {
+              "name": "subtractive pairs",
+              "code": "print(roman(4), roman(9))",
+              "expectedOutput": "IV IX"
+            },
+            {
+              "name": "combinations",
+              "code": "print(roman(14), roman(19))",
+              "expectedOutput": "XIV XIX"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "What is the correct TDD order?",
+          "codeSnippet": null,
+          "options": [
+            "Failing test, simplest code, refactor",
+            "Code, test, document",
+            "Design, code, test",
+            "Test, deploy, fix"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Red, green, refactor."
+        },
+        {
+          "question": "Why must you see the test fail first?",
+          "codeSnippet": null,
+          "options": [
+            "It proves the test can detect the behaviour's absence",
+            "It warms up the test runner",
+            "It satisfies coverage tools",
+            "It isn't necessary"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "A test that never fails may be asserting nothing at all."
+        },
+        {
+          "question": "TDD's main benefit is usually described as…",
+          "codeSnippet": null,
+          "options": [
+            "pressure towards a testable, loosely coupled design",
+            "higher execution speed",
+            "fewer lines of code",
+            "removing the need for code review"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Coverage is a side effect; the design feedback is the point."
+        }
+      ]
+    },
+    {
+      "title": "Behaviour-Driven Development (BDD)",
+      "category": "EngineeringPractices",
+      "difficulty": "Intermediate",
+      "estimatedMinutes": 12,
+      "description": "Describing behaviour in business language so the whole team can agree before coding.",
+      "orderIndex": 2,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Behaviour-Driven Development",
+            "text": "TDD shifted towards **shared understanding**: behaviour is described in the language of the business, in Given/When/Then form, so developers, testers and the business agree on what 'done' means before work starts."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "Given, When, Then",
+          "data": {
+            "markdown": "```gherkin\nFeature: Overdraft protection\n\n  Scenario: Withdrawal is refused without funds\n    Given an account with a balance of £20\n    When the customer withdraws £50\n    Then the withdrawal is refused\n    And the balance is still £20\n```\n\n- **Given** — the starting state\n- **When** — the single action under test\n- **Then** — the observable outcome\n\nEach line maps to a step definition in code. The value isn't the syntax; it's that the\nconversation happens *before* anyone writes an implementation, and the examples that come out\nof it become the tests."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "TDD vs BDD",
+          "data": {
+            "headers": [
+              "",
+              "TDD",
+              "BDD"
+            ],
+            "rows": [
+              [
+                "Written by",
+                "Developer",
+                "Developer with business and QA"
+              ],
+              [
+                "Language",
+                "Code",
+                "Business language, then code"
+              ],
+              [
+                "Unit of thought",
+                "A function or class",
+                "A behaviour of the system"
+              ],
+              [
+                "Typical name",
+                "test_withdraw_rejects_overdraft",
+                "Scenario: Withdrawal is refused without funds"
+              ],
+              [
+                "Main benefit",
+                "Design feedback",
+                "Shared understanding"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "tip",
+            "text": "A scenario with 'and' in the When is usually two scenarios. Keep one action per scenario and the failures stay easy to read."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "BDD is TDD with the conversation made explicit.",
+              "Given/When/Then describes behaviour, not implementation.",
+              "Scenarios are agreed before coding and become the acceptance tests.",
+              "Written in business language so non-developers can confirm them."
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Diagram",
+          "title": "From conversation to code",
+          "data": {
+            "plantUml": "@startuml\nrectangle \"Three amigos\\n(business, dev, QA)\" as A\nrectangle \"Scenario\\nGiven / When / Then\" as S\nrectangle \"Step definitions\\n(code)\" as D\nrectangle \"System under test\" as X\nA --> S : agree examples\nS --> D : each line maps to\nD --> X : exercises\nX --> S : pass / fail\n@enduml",
+            "caption": "The agreed example becomes the automated test."
+          },
+          "step": "Visualize"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "A scenario, executed",
+          "description": "A tiny Given/When/Then runner: the scenario reads like the conversation, the steps do the work.",
+          "code": "def _assert(condition, message):\n    if not condition:\n        raise AssertionError(message)\n\nclass Account:\n    def __init__(self, balance):\n        self.balance = balance\n        self.last_result = None\n\n    def withdraw(self, amount):\n        if amount > self.balance:\n            self.last_result = \"refused\"\n        else:\n            self.balance -= amount\n            self.last_result = \"approved\"\n\ndef scenario(title, given, when, then):\n    state = given()\n    when(state)\n    then(state)\n    print(f\"PASS: {title}\")\n\nscenario(\n    \"Withdrawal is refused without funds\",\n    given=lambda: Account(balance=20),\n    when=lambda account: account.withdraw(50),\n    then=lambda account: (\n        _assert(account.last_result == \"refused\", \"withdrawal should be refused\"),\n        _assert(account.balance == 20, \"balance should be unchanged\"),\n    ),\n)\n\nscenario(\n    \"Withdrawal succeeds with funds\",\n    given=lambda: Account(balance=100),\n    when=lambda account: account.withdraw(30),\n    then=lambda account: _assert(account.balance == 70, \"balance should drop to 70\"),\n)\n",
+          "language": "python",
+          "expectedOutput": "PASS: Withdrawal is refused without funds\nPASS: Withdrawal succeeds with funds"
+        }
+      ],
+      "walkthroughs": [],
+      "challenges": [
+        {
+          "title": "Make the scenario pass",
+          "difficulty": "Medium",
+          "instructions": "The team agreed this scenario:\n\n> **Given** a basket with 3 items\n> **When** the customer applies code `SAVE10`\n> **Then** the total drops by 10 percent\n> **And** an unknown code changes nothing\n\nImplement `apply_code(total, code)`:\n\n- `\"SAVE10\"` → 10 percent off, rounded to 2 decimals\n- anything else → the total unchanged",
+          "starterCode": "def apply_code(total, code):\n    return total  # TODO: honour SAVE10\n\n\ndef scenario_save10():\n    assert apply_code(200.0, \"SAVE10\") == 180.0\n    assert apply_code(200.0, \"NOPE\") == 200.0\n    return \"scenario passed\"\n\n\nprint(apply_code(200.0, \"SAVE10\"))\n",
+          "solutionCode": "def apply_code(total, code):\n    if code == \"SAVE10\":\n        return round(total * 0.9, 2)\n    return total\n\n\ndef scenario_save10():\n    assert apply_code(200.0, \"SAVE10\") == 180.0\n    assert apply_code(200.0, \"NOPE\") == 200.0\n    return \"scenario passed\"\n",
+          "hints": [
+            "Only one code is recognised — everything else returns the total untouched.",
+            "10 percent off is `total * 0.9`.",
+            "Round to 2 decimals so money comparisons are exact."
+          ],
+          "testCases": [
+            {
+              "name": "the discount applies",
+              "code": "print(apply_code(200.0, \"SAVE10\"))",
+              "expectedOutput": "180.0"
+            },
+            {
+              "name": "unknown codes do nothing",
+              "code": "print(apply_code(200.0, \"NOPE\"))",
+              "expectedOutput": "200.0"
+            },
+            {
+              "name": "the agreed scenario passes",
+              "code": "print(scenario_save10())",
+              "expectedOutput": "scenario passed"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "What does BDD add to TDD?",
+          "codeSnippet": null,
+          "options": [
+            "A shared language so business, QA and developers agree first",
+            "Faster test execution",
+            "Automatic test generation",
+            "Static type checking"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "The conversation is the practice; the syntax just records it."
+        },
+        {
+          "question": "In Given/When/Then, what belongs in 'When'?",
+          "codeSnippet": null,
+          "options": [
+            "The single action being tested",
+            "The expected outcome",
+            "The starting state",
+            "The test data cleanup"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "One action per scenario keeps failures readable."
+        },
+        {
+          "question": "Who should be able to read a BDD scenario?",
+          "codeSnippet": null,
+          "options": [
+            "Anyone on the team, including non-developers",
+            "Only the developer who wrote it",
+            "Only QA",
+            "Only the build server"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "That readability is the whole point."
+        }
+      ]
+    },
+    {
+      "title": "Domain-Driven Design (DDD)",
+      "category": "EngineeringPractices",
+      "difficulty": "Advanced",
+      "estimatedMinutes": 14,
+      "description": "Letting the business domain — its language and its boundaries — shape the software.",
+      "orderIndex": 3,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Domain-Driven Design",
+            "text": "An approach where the **business domain** drives the design: the code uses the domain's own vocabulary, and the system is split along the boundaries the business already has."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Ubiquitous language",
+            "text": "One vocabulary shared by developers and domain experts, used in conversation **and in the code**. If the business says 'policy lapses', the class is `Policy` with a `lapse()` method — not `StatusUpdater.setFlag(3)`."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "Strategic and tactical",
+          "data": {
+            "markdown": "DDD comes in two halves.\n\n**Strategic** — how to carve up a large system:\n\n- a **bounded context** is a boundary inside which one model and one language apply\n- the same word can mean different things in different contexts: in Sales a *Customer* is a\n  prospect with a pipeline stage; in Billing it's an account with a payment method\n- forcing one shared `Customer` across both is what produces the class nobody dares touch\n\n**Tactical** — the building blocks inside a context: entities (identity matters), value\nobjects (only the value matters), aggregates (a consistency boundary with one root),\nrepositories, and domain services."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "Tactical building blocks",
+          "data": {
+            "headers": [
+              "Block",
+              "Identified by",
+              "Example"
+            ],
+            "rows": [
+              [
+                "Entity",
+                "Identity that persists through change",
+                "Order #1234"
+              ],
+              [
+                "Value object",
+                "Its values; interchangeable and immutable",
+                "Money(10, \"GBP\")"
+              ],
+              [
+                "Aggregate",
+                "A root entity guarding its invariants",
+                "Order with its OrderLines"
+              ],
+              [
+                "Repository",
+                "Collection-like access to aggregates",
+                "OrderRepository.get(id)"
+              ],
+              [
+                "Domain service",
+                "Logic that fits no single entity",
+                "TransferService"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "tip",
+            "text": "Two value objects with equal values are the same thing — £10 is £10. Two entities with the same values are still different if their identities differ."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "The domain's language belongs in the code, not just the conversation.",
+              "Bounded contexts let the same word mean different things safely.",
+              "Aggregates draw the line where invariants must hold.",
+              "Value objects are compared by value; entities by identity."
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Diagram",
+          "title": "Bounded contexts",
+          "data": {
+            "plantUml": "@startuml\nrectangle \"Sales context\" {\n  card \"Customer\\n(prospect, pipeline stage)\" as S\n  card \"Quote\" as Q\n}\nrectangle \"Billing context\" {\n  card \"Customer\\n(account, payment method)\" as B\n  card \"Invoice\" as I\n}\nS -right-> B : same person,\\ndifferent model\nnote bottom of B : one shared Customer class\\nwould serve neither well\n@enduml",
+            "caption": "Each context keeps its own model of the same real-world thing."
+          },
+          "step": "Visualize"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "Entity, value object, aggregate",
+          "description": "Money compares by value; Order is identified by its number and guards its own rule.",
+          "code": "from dataclasses import dataclass\n\n@dataclass(frozen=True)          # value object: immutable, compared by value\nclass Money:\n    amount: int\n    currency: str = \"GBP\"\n\n    def __add__(self, other):\n        if self.currency != other.currency:\n            raise ValueError(\"cannot add different currencies\")\n        return Money(self.amount + other.amount, self.currency)\n\nclass Order:                      # entity + aggregate root\n    def __init__(self, number):\n        self.number = number      # identity\n        self._lines = []\n\n    def add_line(self, description, price):\n        if len(self._lines) >= 3:\n            raise ValueError(\"an order may hold at most 3 lines\")   # invariant\n        self._lines.append((description, price))\n\n    def total(self):\n        return sum((price for _, price in self._lines), Money(0))\n\nprint(\"value equality:\", Money(10) == Money(10))\nprint(\"entity identity:\", Order(\"A-1\") == Order(\"A-1\"))\n\norder = Order(\"A-1\")\norder.add_line(\"book\", Money(12))\norder.add_line(\"lamp\", Money(30))\nprint(\"total:\", order.total())\n\ntry:\n    for i in range(3):\n        order.add_line(f\"extra {i}\", Money(1))\nexcept ValueError as exc:\n    print(\"invariant held:\", exc)\n",
+          "language": "python",
+          "expectedOutput": "value equality: True\nentity identity: False\ntotal: Money(amount=42, currency='GBP')\ninvariant held: an order may hold at most 3 lines"
+        }
+      ],
+      "walkthroughs": [],
+      "challenges": [],
+      "quiz": [
+        {
+          "question": "What is a ubiquitous language?",
+          "codeSnippet": null,
+          "options": [
+            "One vocabulary shared by domain experts and the code",
+            "A programming language used across the company",
+            "English used in all documentation",
+            "A translation layer between services"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "The domain's words appear in the class and method names."
+        },
+        {
+          "question": "Why can the same word mean different things in two bounded contexts?",
+          "codeSnippet": null,
+          "options": [
+            "Each context models it for its own purpose",
+            "It is a naming mistake",
+            "Only one context may own a word",
+            "Because of database constraints"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Sales and Billing genuinely need different Customer models."
+        },
+        {
+          "question": "Money(10, \"GBP\") compared with another Money(10, \"GBP\") should be…",
+          "codeSnippet": null,
+          "options": [
+            "equal — it's a value object",
+            "different — every object is unique",
+            "equal only if created together",
+            "undefined"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Value objects have no identity beyond their values."
+        }
+      ]
+    },
+    {
+      "title": "Event-Driven Development (EDD)",
+      "category": "EngineeringPractices",
+      "difficulty": "Advanced",
+      "estimatedMinutes": 12,
+      "description": "Building around events that have happened, rather than commands telling components what to do.",
+      "orderIndex": 4,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Event-Driven Development",
+            "text": "An approach where components communicate by publishing **events** — statements that something has happened — instead of calling each other directly. Publishers don't know who listens."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "Commands and events",
+          "data": {
+            "markdown": "The difference is intent, and it shows in the grammar:\n\n- A **command** is an instruction, named in the imperative: `SendInvoice`. One handler, and\n  it may refuse.\n- An **event** is a fact, named in the past tense: `OrderPlaced`. Any number of listeners,\n  and none can refuse it — it already happened.\n\nBuild around events and new behaviour arrives as a new subscriber, with nothing else edited.\nThat's the appeal, and also the catch: the flow is no longer visible in the code. Reading a\ncall stack won't tell you what happens after `OrderPlaced` — you have to know who subscribed."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "Trade-offs",
+          "data": {
+            "headers": [
+              "Gain",
+              "Cost"
+            ],
+            "rows": [
+              [
+                "Add behaviour without touching the publisher",
+                "No single place shows the whole flow"
+              ],
+              [
+                "Components can fail independently",
+                "Eventual consistency, not immediate"
+              ],
+              [
+                "Natural audit trail of what happened",
+                "Events are forever — versioning them is work"
+              ],
+              [
+                "Easy to scale consumers",
+                "Debugging spans several logs"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "warning",
+            "text": "Delivery is usually 'at least once', so a handler may run twice for one event. Make handlers idempotent — key them on the event id."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "Events are facts in the past tense; commands are instructions.",
+              "Publishers don't know their subscribers, which is what decouples them.",
+              "New behaviour means a new subscriber, not an edit to the publisher.",
+              "Expect duplicates and out-of-order delivery; design handlers accordingly."
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Diagram",
+          "title": "One event, three reactions",
+          "data": {
+            "plantUml": "@startuml\nparticipant \"Checkout\" as C\nqueue \"Event bus\" as B\nparticipant \"Email\" as E\nparticipant \"Inventory\" as I\nparticipant \"Analytics\" as A\nC -> B : OrderPlaced\nB -> E : send confirmation\nB -> I : reserve stock\nB -> A : record sale\nnote right of A : adding a fourth listener\\ndoesn't touch Checkout\n@enduml",
+            "caption": "Checkout publishes a fact and is finished; listeners decide what it means for them."
+          },
+          "step": "Visualize"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "An event bus with idempotent handlers",
+          "description": "Three subscribers react to one event, and a duplicate delivery is ignored rather than counted twice.",
+          "code": "class EventBus:\n    def __init__(self):\n        self._subscribers = []\n\n    def subscribe(self, handler):\n        self._subscribers.append(handler)\n\n    def publish(self, event):\n        for handler in self._subscribers:\n            handler(event)\n\nclass Inventory:\n    def __init__(self):\n        self.reserved = 0\n        self._handled = set()          # event ids already processed\n\n    def on_order_placed(self, event):\n        if event[\"id\"] in self._handled:\n            print(\"inventory: duplicate ignored\")\n            return\n        self._handled.add(event[\"id\"])\n        self.reserved += event[\"quantity\"]\n        print(f\"inventory: reserved {event['quantity']}\")\n\nbus = EventBus()\ninventory = Inventory()\n\nbus.subscribe(lambda e: print(f\"email: confirmation for {e['order']}\"))\nbus.subscribe(inventory.on_order_placed)\nbus.subscribe(lambda e: print(f\"analytics: recorded {e['order']}\"))\n\norder_placed = {\"id\": \"evt-1\", \"order\": \"A-1\", \"quantity\": 2}\nbus.publish(order_placed)\nbus.publish(order_placed)          # at-least-once delivery strikes\n\nprint(\"total reserved:\", inventory.reserved)\n",
+          "language": "python",
+          "expectedOutput": "email: confirmation for A-1\ninventory: reserved 2\nanalytics: recorded A-1\nemail: confirmation for A-1\ninventory: duplicate ignored\nanalytics: recorded A-1\ntotal reserved: 2"
+        }
+      ],
+      "walkthroughs": [],
+      "challenges": [
+        {
+          "title": "Handle duplicates safely",
+          "difficulty": "Medium",
+          "instructions": "`PaymentLedger` records payments from events, but it double-counts when an event is delivered\ntwice. Make it idempotent.\n\n1. `record(event)` adds `event[\"amount\"]` to `self.total` the first time it sees an event id.\n2. A repeated id is ignored.\n3. `record` returns `True` when it recorded, `False` when it skipped a duplicate.",
+          "starterCode": "class PaymentLedger:\n    def __init__(self):\n        self.total = 0\n\n    def record(self, event):\n        self.total += event[\"amount\"]\n        return True\n\n\nledger = PaymentLedger()\nledger.record({\"id\": \"e1\", \"amount\": 50})\nledger.record({\"id\": \"e1\", \"amount\": 50})\nprint(ledger.total)\n",
+          "solutionCode": "class PaymentLedger:\n    def __init__(self):\n        self.total = 0\n        self._seen = set()\n\n    def record(self, event):\n        if event[\"id\"] in self._seen:\n            return False\n        self._seen.add(event[\"id\"])\n        self.total += event[\"amount\"]\n        return True\n",
+          "hints": [
+            "Keep a set of event ids you've already applied.",
+            "Check membership before touching the total.",
+            "Return False on the duplicate path so callers can tell."
+          ],
+          "testCases": [
+            {
+              "name": "a new event is recorded",
+              "code": "l = PaymentLedger()\nprint(l.record({\"id\": \"e1\", \"amount\": 50}), l.total)",
+              "expectedOutput": "True 50"
+            },
+            {
+              "name": "a duplicate is ignored",
+              "code": "l = PaymentLedger()\nl.record({\"id\": \"e1\", \"amount\": 50})\nprint(l.record({\"id\": \"e1\", \"amount\": 50}), l.total)",
+              "expectedOutput": "False 50"
+            },
+            {
+              "name": "different events both count",
+              "code": "l = PaymentLedger()\nl.record({\"id\": \"e1\", \"amount\": 50})\nl.record({\"id\": \"e2\", \"amount\": 20})\nprint(l.total)",
+              "expectedOutput": "70"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "How is an event named, by convention?",
+          "codeSnippet": null,
+          "options": [
+            "In the past tense — OrderPlaced",
+            "As an imperative — PlaceOrder",
+            "As a question — IsOrderPlaced",
+            "With a verb only — Place"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "An event states a fact that already happened."
+        },
+        {
+          "question": "What's the main structural benefit of publishing events?",
+          "codeSnippet": null,
+          "options": [
+            "New behaviour is a new subscriber, with no edit to the publisher",
+            "Events run faster than method calls",
+            "It removes the need for a database",
+            "It guarantees ordering"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "The publisher doesn't know who listens, so it doesn't change."
+        },
+        {
+          "question": "Why must event handlers usually be idempotent?",
+          "codeSnippet": null,
+          "options": [
+            "Delivery is typically at-least-once, so duplicates happen",
+            "Events arrive in random order",
+            "Handlers run in parallel threads",
+            "Events can be edited after publishing"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Handling the same event twice must not double the effect."
+        }
+      ]
+    },
+    {
+      "title": "Games, Players and Payoffs",
+      "category": "GameTheory",
+      "difficulty": "Beginner",
+      "estimatedMinutes": 10,
+      "description": "The vocabulary: players, strategies, payoffs, and the matrix that holds them.",
+      "orderIndex": 1,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Game",
+            "text": "Any situation where the outcome for each **player** depends not only on their own choice but on what the others choose. Pricing against a competitor is a game; choosing a lunch spot alone is not."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Payoff",
+            "text": "What a player gets from a combination of choices — money, time saved, users won. Payoffs encode preferences: a higher number is simply more preferred."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "Reading a payoff matrix",
+          "data": {
+            "markdown": "With two players and two choices each, the whole game fits in a table. Each cell holds\n**(row player's payoff, column player's payoff)**:\n\n|            | B: Low  | B: High |\n|------------|---------|---------|\n| **A: Low**  | (2, 2)  | (4, 1)  |\n| **A: High** | (1, 4)  | (3, 3)  |\n\nRead a cell as: if A picks Low and B picks High, A gets 4 and B gets 1.\n\nThe vocabulary is small: a **strategy** is a complete plan of action, an **outcome** is one\ncell, and a game is **zero-sum** when the payoffs in every cell add to the same total — one\nplayer's gain is exactly the other's loss."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "The pieces",
+          "data": {
+            "headers": [
+              "Term",
+              "Meaning",
+              "In software"
+            ],
+            "rows": [
+              [
+                "Player",
+                "A decision maker",
+                "Two companies choosing a release date"
+              ],
+              [
+                "Strategy",
+                "A complete plan of action",
+                "Ship early, or wait for quality"
+              ],
+              [
+                "Payoff",
+                "Value of an outcome to a player",
+                "Market share gained"
+              ],
+              [
+                "Dominant strategy",
+                "Best no matter what others do",
+                "Rare, and decisive when it exists"
+              ],
+              [
+                "Zero-sum",
+                "Gains and losses cancel out",
+                "Bidding for one contract"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "tip",
+            "text": "Payoffs only need to rank outcomes correctly. Swapping 3 and 4 for 30 and 40 changes nothing about how the game is played."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "A game needs at least two players whose outcomes depend on each other.",
+              "The matrix holds both players' payoffs in every cell.",
+              "A dominant strategy wins regardless of the opponent — check for one first.",
+              "Zero-sum means pure competition; most real situations aren't."
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Diagram",
+          "title": "A two-player game",
+          "data": {
+            "plantUml": "@startuml\nrectangle \"Player A\" as A\nrectangle \"Player B\" as B\nrectangle \"Outcome\\n(payoff A, payoff B)\" as O\nA --> O : chooses a row\nB --> O : chooses a column\nnote bottom of O : neither can pick the cell alone\n@enduml",
+            "caption": "Each player controls one dimension; the outcome needs both."
+          },
+          "step": "Visualize"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "Building and reading a payoff matrix",
+          "description": "The matrix as a dictionary, then the best response for each of A's options.",
+          "code": "# (payoff to A, payoff to B) for each (A's move, B's move)\npayoffs = {\n    (\"Low\",  \"Low\"):  (2, 2),\n    (\"Low\",  \"High\"): (4, 1),\n    (\"High\", \"Low\"):  (1, 4),\n    (\"High\", \"High\"): (3, 3),\n}\n\nmoves = [\"Low\", \"High\"]\n\nprint(\"A \\\\ B      Low     High\")\nfor a in moves:\n    row = \"  \".join(f\"{str(payoffs[(a, b)]):>7}\" for b in moves)\n    print(f\"{a:<9} {row}\")\n\ndef best_response_for_b(a_move):\n    \"\"\"B's best reply to a known move by A.\"\"\"\n    return max(moves, key=lambda b: payoffs[(a_move, b)][1])\n\nfor a in moves:\n    print(f\"if A plays {a:<4} B should play {best_response_for_b(a)}\")\n",
+          "language": "python",
+          "expectedOutput": "A \\ B      Low     High\nLow        (2, 2)   (4, 1)\nHigh       (1, 4)   (3, 3)\nif A plays Low  B should play Low\nif A plays High B should play Low"
+        }
+      ],
+      "walkthroughs": [],
+      "challenges": [
+        {
+          "title": "Find the dominant strategy",
+          "difficulty": "Medium",
+          "instructions": "A strategy is **dominant** when it gives its player at least as much as any alternative,\nwhatever the opponent does, and strictly more in at least one case.\n\nWrite `dominant_for_row(payoffs, moves)` that returns the row player's dominant strategy, or\n`None` when there isn't one. `payoffs[(row_move, col_move)]` is a `(row_payoff, col_payoff)`\ntuple.",
+          "starterCode": "PAYOFFS = {\n    (\"Low\",  \"Low\"):  (2, 2),\n    (\"Low\",  \"High\"): (4, 1),\n    (\"High\", \"Low\"):  (1, 4),\n    (\"High\", \"High\"): (3, 3),\n}\nMOVES = [\"Low\", \"High\"]\n\n\ndef dominant_for_row(payoffs, moves):\n    return None  # TODO\n\n\nprint(dominant_for_row(PAYOFFS, MOVES))\n",
+          "solutionCode": "PAYOFFS = {\n    (\"Low\",  \"Low\"):  (2, 2),\n    (\"Low\",  \"High\"): (4, 1),\n    (\"High\", \"Low\"):  (1, 4),\n    (\"High\", \"High\"): (3, 3),\n}\nMOVES = [\"Low\", \"High\"]\n\n\ndef dominant_for_row(payoffs, moves):\n    for candidate in moves:\n        others = [m for m in moves if m != candidate]\n        at_least_as_good = all(\n            payoffs[(candidate, col)][0] >= payoffs[(other, col)][0]\n            for other in others for col in moves\n        )\n        strictly_better = any(\n            payoffs[(candidate, col)][0] > payoffs[(other, col)][0]\n            for other in others for col in moves\n        )\n        if at_least_as_good and strictly_better:\n            return candidate\n    return None\n",
+          "hints": [
+            "For each candidate row, compare it against every other row, column by column.",
+            "The row player's payoff is index 0 of the tuple.",
+            "Dominance needs '>= everywhere' and '> at least once'."
+          ],
+          "testCases": [
+            {
+              "name": "Low dominates in this game",
+              "code": "print(dominant_for_row(PAYOFFS, MOVES))",
+              "expectedOutput": "Low"
+            },
+            {
+              "name": "no dominant strategy exists",
+              "code": "p = {(\"U\",\"U\"):(3,0),(\"U\",\"D\"):(0,3),(\"D\",\"U\"):(0,3),(\"D\",\"D\"):(3,0)}\nprint(dominant_for_row(p, [\"U\",\"D\"]))",
+              "expectedOutput": "None"
+            },
+            {
+              "name": "works with three options",
+              "code": "p = {(r,c): ({\"A\":3,\"B\":2,\"C\":1}[r], 0) for r in \"ABC\" for c in \"ABC\"}\nprint(dominant_for_row(p, list(\"ABC\")))",
+              "expectedOutput": "A"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "What makes a situation a 'game' in game theory?",
+          "codeSnippet": null,
+          "options": [
+            "Each player's outcome depends on the others' choices",
+            "It involves at least three people",
+            "There is a winner and a loser",
+            "It is played for money"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Interdependence is the defining feature."
+        },
+        {
+          "question": "In the cell (4, 1), what does the 1 represent?",
+          "codeSnippet": null,
+          "options": [
+            "The column player's payoff",
+            "The row player's payoff",
+            "The number of rounds",
+            "The probability"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "The convention is (row, column)."
+        },
+        {
+          "question": "A dominant strategy is one that…",
+          "codeSnippet": null,
+          "options": [
+            "does at least as well as any alternative, whatever the opponent does",
+            "always wins the game",
+            "is chosen most often",
+            "gives the highest total payoff"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "It need not win — it just can't be beaten by another of your own options."
+        }
+      ]
+    },
+    {
+      "title": "The Prisoner's Dilemma",
+      "category": "GameTheory",
+      "difficulty": "Beginner",
+      "estimatedMinutes": 12,
+      "description": "Why two rational players both defect, and both end up worse off.",
+      "orderIndex": 2,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Prisoner's Dilemma",
+            "text": "A game where each player is better off defecting whatever the other does, yet both defecting leaves them worse off than both cooperating. Individual rationality and collective benefit point in opposite directions."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "The classic setup",
+          "data": {
+            "markdown": "Two suspects are questioned separately. Each can stay silent (**cooperate**) or testify\n(**defect**). Payoffs here are years saved — higher is better:\n\n|                | B cooperates | B defects |\n|----------------|--------------|-----------|\n| **A cooperates** | (3, 3)       | (0, 5)    |\n| **A defects**    | (5, 0)       | (1, 1)    |\n\nWork through A's reasoning:\n\n- If B cooperates: defect gives 5, cooperate gives 3 → **defect**\n- If B defects: defect gives 1, cooperate gives 0 → **defect**\n\nDefection is dominant for both, so they land on (1, 1) — while (3, 3) sat right there.\nThis is why software teams need code review policies, and why cartels break down."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "Where it shows up",
+          "data": {
+            "headers": [
+              "Situation",
+              "Cooperate",
+              "Defect"
+            ],
+            "rows": [
+              [
+                "Shared codebase",
+                "Fix the broken test you found",
+                "Leave it for someone else"
+              ],
+              [
+                "Price competition",
+                "Hold prices",
+                "Undercut the other"
+              ],
+              [
+                "Open source",
+                "Contribute fixes upstream",
+                "Fork privately and take"
+              ],
+              [
+                "Technical debt",
+                "Refactor as you go",
+                "Ship fast, leave the mess"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "warning",
+            "text": "The dilemma holds only when the game is played **once**. Repeat it, and cooperation becomes rational — the subject of the next lesson."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "Defecting is dominant for both players individually.",
+              "The result is worse for both than mutual cooperation.",
+              "The outcome is stable: neither can improve by changing alone.",
+              "It explains why shared resources need rules, not just goodwill."
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Diagram",
+          "title": "Both reason their way to the worst shared outcome",
+          "data": {
+            "plantUml": "@startuml\nrectangle \"Both cooperate\\n(3, 3)\" as CC #E8EAD4\nrectangle \"A defects\\n(5, 0)\" as DC #FFF8E6\nrectangle \"B defects\\n(0, 5)\" as CD #FFF8E6\nrectangle \"Both defect\\n(1, 1)\" as DD #FFE8E6\nCC -right-> DC : A improves alone\nCC -down-> CD : B improves alone\nDC -down-> DD : then B responds\nCD -right-> DD : then A responds\nnote bottom of DD : nobody can improve\\nby moving alone\n@enduml",
+            "caption": "Every arrow is an individual improvement; together they lead downhill."
+          },
+          "step": "Visualize"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "Working through the dilemma",
+          "description": "Each player's best reply is computed from the matrix, and both arrive at defection.",
+          "code": "PAYOFFS = {\n    (\"cooperate\", \"cooperate\"): (3, 3),\n    (\"cooperate\", \"defect\"):    (0, 5),\n    (\"defect\",    \"cooperate\"): (5, 0),\n    (\"defect\",    \"defect\"):    (1, 1),\n}\nMOVES = [\"cooperate\", \"defect\"]\n\nfor assumed in MOVES:\n    options = {mine: PAYOFFS[(mine, assumed)][0] for mine in MOVES}\n    best = max(options, key=options.get)\n    print(f\"if they {assumed:<9} my best reply is {best:<9} {options}\")\n\nprint(\"so both defect ->\", PAYOFFS[(\"defect\", \"defect\")])\nprint(\"while both cooperating would give\", PAYOFFS[(\"cooperate\", \"cooperate\")])\n",
+          "language": "python",
+          "expectedOutput": "if they cooperate my best reply is defect    {'cooperate': 3, 'defect': 5}\nif they defect    my best reply is defect    {'cooperate': 0, 'defect': 1}\nso both defect -> (1, 1)\nwhile both cooperating would give (3, 3)"
+        }
+      ],
+      "walkthroughs": [
+        {
+          "exampleTitle": "Working through the dilemma",
+          "steps": [
+            {
+              "match": "PAYOFFS = {",
+              "title": "The game in four cells",
+              "explanation": "Higher is better. Mutual cooperation gives 3 each; mutual defection only 1 each.",
+              "variables": []
+            },
+            {
+              "match": "for assumed in MOVES:",
+              "title": "Reason about one opponent move at a time",
+              "explanation": "This is how a player actually decides: assume the other's choice, then pick the best reply.",
+              "variables": []
+            },
+            {
+              "match": "options = {mine: PAYOFFS[(mine, assumed)][0] for mine in MOVES}",
+              "title": "Compare my two options",
+              "explanation": "Against a cooperating opponent: 3 for cooperating, 5 for defecting.",
+              "predict": "Which is better against a cooperator?",
+              "answer": "Defecting — 5 beats 3.",
+              "variables": [
+                {
+                  "name": "assumed",
+                  "value": "\"cooperate\""
+                },
+                {
+                  "name": "options",
+                  "value": "{'cooperate': 3, 'defect': 5}"
+                }
+              ]
+            },
+            {
+              "match": "    best = max(options, key=options.get)",
+              "title": "Best reply when they cooperate",
+              "explanation": "Defect. Tempting, and it's where the dilemma starts.",
+              "output": "if they cooperate my best reply is defect    {'cooperate': 3, 'defect': 5}",
+              "variables": []
+            },
+            {
+              "match": "print(f\"if they {assumed:<9} my best reply is {best:<9} {options}\")",
+              "title": "Best reply when they defect",
+              "explanation": "Defect again — 1 beats 0. Since it wins in both cases, defecting is dominant.",
+              "output": "if they cooperate my best reply is defect    {'cooperate': 3, 'defect': 5}\nif they defect    my best reply is defect    {'cooperate': 0, 'defect': 1}",
+              "variables": []
+            },
+            {
+              "match": "print(\"so both defect ->\"",
+              "title": "The dilemma",
+              "explanation": "Both follow sound reasoning and get 1 each, while (3, 3) was available to them.",
+              "output": "if they cooperate my best reply is defect    {'cooperate': 3, 'defect': 5}\nif they defect    my best reply is defect    {'cooperate': 0, 'defect': 1}\nso both defect -> (1, 1)\nwhile both cooperating would give (3, 3)",
+              "variables": []
+            }
+          ]
+        }
+      ],
+      "challenges": [],
+      "quiz": [
+        {
+          "question": "Why do both players defect?",
+          "codeSnippet": null,
+          "options": [
+            "Defecting is better whatever the other does",
+            "They can't communicate",
+            "They don't understand the payoffs",
+            "Defecting is always fair"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Defection dominates, even though mutual cooperation pays both more."
+        },
+        {
+          "question": "What makes the outcome a dilemma?",
+          "codeSnippet": null,
+          "options": [
+            "Individually rational choices produce a collectively worse result",
+            "The payoffs are secret",
+            "There is no best move",
+            "Both players lose everything"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Rationality and the shared good disagree."
+        },
+        {
+          "question": "Which change most reliably encourages cooperation?",
+          "codeSnippet": null,
+          "options": [
+            "Playing the game repeatedly with the same partner",
+            "Raising all payoffs equally",
+            "Hiding the payoff matrix",
+            "Adding a third player"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Repetition allows reputation and retaliation to matter."
+        }
+      ]
+    },
+    {
+      "title": "Nash Equilibrium",
+      "category": "GameTheory",
+      "difficulty": "Intermediate",
+      "estimatedMinutes": 12,
+      "description": "The resting point where no player can do better by changing their mind alone.",
+      "orderIndex": 3,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Nash equilibrium",
+            "text": "A combination of strategies where **no player can improve their payoff by changing strategy alone**, given what everyone else is doing. It's a stable point, not necessarily a good one."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "Finding one by inspection",
+          "data": {
+            "markdown": "For each cell, ask two questions:\n\n1. Given the column player's choice, can the row player do better by switching rows?\n2. Given the row player's choice, can the column player do better by switching columns?\n\nIf the answer to both is no, that cell is an equilibrium.\n\nTwo things surprise people. First, an equilibrium can be **bad for everyone** — (1, 1) in the\nPrisoner's Dilemma is one. Second, a game can have **several** equilibria, or none in pure\nstrategies: matching pennies has no stable pure outcome, only a mixed one where each side\nrandomises."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "Equilibrium counts",
+          "data": {
+            "headers": [
+              "Game",
+              "Pure equilibria",
+              "Note"
+            ],
+            "rows": [
+              [
+                "Prisoner's Dilemma",
+                "1 — both defect",
+                "Stable but worse for both"
+              ],
+              [
+                "Stag Hunt",
+                "2 — both hunt stag, both hunt hare",
+                "One is better; trust decides"
+              ],
+              [
+                "Matching Pennies",
+                "0",
+                "Only a mixed equilibrium exists"
+              ],
+              [
+                "Coordination game",
+                "2 or more",
+                "Any agreed convention is stable"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "tip",
+            "text": "'Stable' doesn't mean 'optimal'. The Prisoner's Dilemma equilibrium is exactly the outcome both players wish they could escape."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "No player gains by deviating alone — that's the whole definition.",
+              "An equilibrium can be worse for everyone than another outcome.",
+              "Games may have none, one or several pure equilibria.",
+              "Finding one means checking both players' best replies in each cell."
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Diagram",
+          "title": "Checking a cell",
+          "data": {
+            "plantUml": "@startuml\nstart\n:pick a cell;\nif (row player gains\\nby switching rows?) then (yes)\n  :not an equilibrium;\n  stop\nelse (no)\nendif\nif (column player gains\\nby switching columns?) then (yes)\n  :not an equilibrium;\n  stop\nelse (no)\n  :Nash equilibrium;\nendif\nstop\n@enduml",
+            "caption": "A cell survives only if neither player wants to move away from it alone."
+          },
+          "step": "Visualize"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "Finding every pure equilibrium",
+          "description": "A general search over a payoff matrix, run on two different games.",
+          "code": "def pure_equilibria(payoffs, row_moves, col_moves):\n    found = []\n    for r in row_moves:\n        for c in col_moves:\n            mine, theirs = payoffs[(r, c)]\n            row_can_improve = any(payoffs[(other, c)][0] > mine for other in row_moves)\n            col_can_improve = any(payoffs[(r, other)][1] > theirs for other in col_moves)\n            if not row_can_improve and not col_can_improve:\n                found.append((r, c))\n    return found\n\ndilemma = {\n    (\"cooperate\", \"cooperate\"): (3, 3), (\"cooperate\", \"defect\"): (0, 5),\n    (\"defect\",    \"cooperate\"): (5, 0), (\"defect\",    \"defect\"): (1, 1),\n}\nstag_hunt = {\n    (\"stag\", \"stag\"): (4, 4), (\"stag\", \"hare\"): (0, 3),\n    (\"hare\", \"stag\"): (3, 0), (\"hare\", \"hare\"): (3, 3),\n}\npennies = {\n    (\"heads\", \"heads\"): (1, -1), (\"heads\", \"tails\"): (-1, 1),\n    (\"tails\", \"heads\"): (-1, 1), (\"tails\", \"tails\"): (1, -1),\n}\n\nprint(\"dilemma: \", pure_equilibria(dilemma, [\"cooperate\", \"defect\"], [\"cooperate\", \"defect\"]))\nprint(\"stag hunt:\", pure_equilibria(stag_hunt, [\"stag\", \"hare\"], [\"stag\", \"hare\"]))\nprint(\"pennies:  \", pure_equilibria(pennies, [\"heads\", \"tails\"], [\"heads\", \"tails\"]))\n",
+          "language": "python",
+          "expectedOutput": "dilemma:  [('defect', 'defect')]\nstag hunt: [('stag', 'stag'), ('hare', 'hare')]\npennies:   []"
+        }
+      ],
+      "walkthroughs": [],
+      "challenges": [
+        {
+          "title": "Spot the equilibria",
+          "difficulty": "Medium",
+          "instructions": "Write `is_equilibrium(payoffs, row_moves, col_moves, cell)` returning `True` when `cell`\n— a `(row_move, col_move)` tuple — is a Nash equilibrium.\n\nIt is one when neither player can raise their own payoff by changing only their own move.",
+          "starterCode": "STAG_HUNT = {\n    (\"stag\", \"stag\"): (4, 4), (\"stag\", \"hare\"): (0, 3),\n    (\"hare\", \"stag\"): (3, 0), (\"hare\", \"hare\"): (3, 3),\n}\nMOVES = [\"stag\", \"hare\"]\n\n\ndef is_equilibrium(payoffs, row_moves, col_moves, cell):\n    return False  # TODO\n\n\nprint(is_equilibrium(STAG_HUNT, MOVES, MOVES, (\"stag\", \"stag\")))\n",
+          "solutionCode": "STAG_HUNT = {\n    (\"stag\", \"stag\"): (4, 4), (\"stag\", \"hare\"): (0, 3),\n    (\"hare\", \"stag\"): (3, 0), (\"hare\", \"hare\"): (3, 3),\n}\nMOVES = [\"stag\", \"hare\"]\n\n\ndef is_equilibrium(payoffs, row_moves, col_moves, cell):\n    row_move, col_move = cell\n    mine, theirs = payoffs[cell]\n    row_can_improve = any(payoffs[(other, col_move)][0] > mine for other in row_moves)\n    col_can_improve = any(payoffs[(row_move, other)][1] > theirs for other in col_moves)\n    return not row_can_improve and not col_can_improve\n",
+          "hints": [
+            "Unpack the cell into the row move and the column move first.",
+            "Hold the column move fixed while trying every other row, and vice versa.",
+            "Payoff index 0 belongs to the row player, index 1 to the column player."
+          ],
+          "testCases": [
+            {
+              "name": "both hunting stag is stable",
+              "code": "print(is_equilibrium(STAG_HUNT, MOVES, MOVES, (\"stag\", \"stag\")))",
+              "expectedOutput": "True"
+            },
+            {
+              "name": "both hunting hare is also stable",
+              "code": "print(is_equilibrium(STAG_HUNT, MOVES, MOVES, (\"hare\", \"hare\")))",
+              "expectedOutput": "True"
+            },
+            {
+              "name": "the mixed cell is not",
+              "code": "print(is_equilibrium(STAG_HUNT, MOVES, MOVES, (\"stag\", \"hare\")))",
+              "expectedOutput": "False"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "A Nash equilibrium is a situation where…",
+          "codeSnippet": null,
+          "options": [
+            "no player gains by changing strategy alone",
+            "every player gets their best possible payoff",
+            "the payoffs are equal",
+            "the game ends"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "It's about stability, not fairness or optimality."
+        },
+        {
+          "question": "Can a Nash equilibrium be bad for every player?",
+          "codeSnippet": null,
+          "options": [
+            "Yes — mutual defection in the Prisoner's Dilemma",
+            "No, it's always optimal",
+            "Only in zero-sum games",
+            "Only with three or more players"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Stable and desirable are different properties."
+        },
+        {
+          "question": "How many pure Nash equilibria does matching pennies have?",
+          "codeSnippet": null,
+          "options": [
+            "None",
+            "One",
+            "Two",
+            "Four"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Whatever cell you pick, one player always wants to switch — only a mixed equilibrium exists."
+        }
+      ]
+    },
+    {
+      "title": "Repeated Games and Cooperation",
+      "category": "GameTheory",
+      "difficulty": "Intermediate",
+      "estimatedMinutes": 12,
+      "description": "Play again tomorrow and cooperation starts to pay — the logic behind tit-for-tat.",
+      "orderIndex": 4,
+      "groupName": null,
+      "blocks": [
+        {
+          "type": "Definition",
+          "title": null,
+          "data": {
+            "term": "Repeated game",
+            "text": "The same game played several times by the same players, each able to see what happened before. History makes **reputation** and **retaliation** possible, which a one-shot game cannot."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "RichText",
+          "title": "Why repetition changes everything",
+          "data": {
+            "markdown": "In a single round, defecting is dominant. Across many rounds, defecting invites retaliation\nin every round that follows — so the short-term gain can cost far more than it earns.\n\nRobert Axelrod ran tournaments where strategies played each other repeatedly. The winner was\none of the simplest: **tit-for-tat** — cooperate first, then copy whatever the opponent did\nlast. Axelrod drew out the properties that made it work:\n\n- **Nice** — never defects first\n- **Retaliating** — punishes defection immediately\n- **Forgiving** — returns to cooperation as soon as the opponent does\n- **Clear** — easy for the opponent to understand and adapt to\n\nOne catch: with a *known* final round, the logic unravels backwards — there's no future left\nto protect in the last round, so defect there, and therefore in the one before, and so on."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Table",
+          "title": "Strategies in a repeated dilemma",
+          "data": {
+            "headers": [
+              "Strategy",
+              "Rule",
+              "Weakness"
+            ],
+            "rows": [
+              [
+                "Always cooperate",
+                "Cooperate every round",
+                "Exploited by defectors"
+              ],
+              [
+                "Always defect",
+                "Defect every round",
+                "Never earns mutual cooperation"
+              ],
+              [
+                "Tit-for-tat",
+                "Copy their last move",
+                "Echoes a mistake forever"
+              ],
+              [
+                "Grim trigger",
+                "Cooperate until betrayed, then never again",
+                "Unforgiving of one slip"
+              ],
+              [
+                "Tit-for-two-tats",
+                "Punish only after two defections",
+                "Slower to punish exploitation"
+              ]
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Callout",
+          "title": null,
+          "data": {
+            "variant": "tip",
+            "text": "The same logic underpins code review, open-source contribution and supplier relationships: people cooperate when they expect to deal with each other again."
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "KeyPoints",
+          "title": "Key takeaways",
+          "data": {
+            "items": [
+              "Repetition makes cooperation rational, without changing the payoffs.",
+              "Tit-for-tat is nice, retaliating, forgiving and clear.",
+              "A known final round unravels cooperation by backward induction.",
+              "Reputation only works when past behaviour is visible."
+            ]
+          },
+          "step": "Concept"
+        },
+        {
+          "type": "Diagram",
+          "title": "Tit-for-tat in action",
+          "data": {
+            "plantUml": "@startuml\nparticipant \"Tit-for-tat\" as T\nparticipant \"Opponent\" as O\nT -> O : round 1 — cooperate\nO -> T : cooperate\nT -> O : round 2 — cooperate\nO -> T : defect\nT -> O : round 3 — defect (retaliate)\nO -> T : cooperate\nT -> O : round 4 — cooperate (forgive)\n@enduml",
+            "caption": "Punishment is immediate but never permanent."
+          },
+          "step": "Visualize"
+        }
+      ],
+      "codeExamples": [
+        {
+          "title": "A tournament of strategies",
+          "description": "Four strategies play a repeated Prisoner's Dilemma; the totals show why tit-for-tat does well.",
+          "code": "PAYOFFS = {\n    (\"C\", \"C\"): (3, 3), (\"C\", \"D\"): (0, 5),\n    (\"D\", \"C\"): (5, 0), (\"D\", \"D\"): (1, 1),\n}\n\ndef always_cooperate(my_history, their_history): return \"C\"\ndef always_defect(my_history, their_history):    return \"D\"\ndef tit_for_tat(my_history, their_history):\n    return \"C\" if not their_history else their_history[-1]\ndef grim_trigger(my_history, their_history):\n    return \"D\" if \"D\" in their_history else \"C\"\n\ndef play(strategy_a, strategy_b, rounds=10):\n    history_a, history_b, score_a, score_b = [], [], 0, 0\n    for _ in range(rounds):\n        move_a = strategy_a(history_a, history_b)\n        move_b = strategy_b(history_b, history_a)\n        pay_a, pay_b = PAYOFFS[(move_a, move_b)]\n        score_a += pay_a\n        score_b += pay_b\n        history_a.append(move_a)\n        history_b.append(move_b)\n    return score_a, score_b\n\nstrategies = {\n    \"always_cooperate\": always_cooperate,\n    \"always_defect\":    always_defect,\n    \"tit_for_tat\":      tit_for_tat,\n    \"grim_trigger\":     grim_trigger,\n}\n\ntotals = {name: 0 for name in strategies}\nfor name_a, strat_a in strategies.items():\n    for name_b, strat_b in strategies.items():\n        score_a, _ = play(strat_a, strat_b)\n        totals[name_a] += score_a\n\nfor name, total in sorted(totals.items(), key=lambda kv: -kv[1]):\n    print(f\"{name:<17} {total}\")\n",
+          "language": "python",
+          "expectedOutput": "tit_for_tat       99\ngrim_trigger      99\nalways_cooperate  90\nalways_defect     88"
+        }
+      ],
+      "walkthroughs": [],
+      "challenges": [
+        {
+          "title": "Write tit-for-two-tats",
+          "difficulty": "Medium",
+          "instructions": "A more forgiving relative of tit-for-tat: it only retaliates after the opponent defects\n**twice in a row**.\n\nWrite `tit_for_two_tats(my_history, their_history)` returning `\"C\"` or `\"D\"`:\n\n1. Cooperate when fewer than two rounds have been played.\n2. Defect only when the opponent's last **two** moves were both `\"D\"`.\n3. Otherwise cooperate.",
+          "starterCode": "def tit_for_two_tats(my_history, their_history):\n    return \"C\"  # TODO: retaliate only after two defections in a row\n\n\nprint(tit_for_two_tats([], []))\n",
+          "solutionCode": "def tit_for_two_tats(my_history, their_history):\n    if len(their_history) < 2:\n        return \"C\"\n    if their_history[-1] == \"D\" and their_history[-2] == \"D\":\n        return \"D\"\n    return \"C\"\n",
+          "hints": [
+            "Guard the short history first — you can't look at two moves that don't exist.",
+            "Check `their_history[-1]` and `their_history[-2]` together.",
+            "Everything else cooperates, which is what makes it forgiving."
+          ],
+          "testCases": [
+            {
+              "name": "cooperates at the start",
+              "code": "print(tit_for_two_tats([], []), tit_for_two_tats([\"C\"], [\"D\"]))",
+              "expectedOutput": "C C"
+            },
+            {
+              "name": "retaliates after two defections",
+              "code": "print(tit_for_two_tats([\"C\",\"C\"], [\"D\",\"D\"]))",
+              "expectedOutput": "D"
+            },
+            {
+              "name": "forgives a single defection",
+              "code": "print(tit_for_two_tats([\"C\",\"C\"], [\"D\",\"C\"]))",
+              "expectedOutput": "C"
+            }
+          ]
+        }
+      ],
+      "quiz": [
+        {
+          "question": "Why does repetition make cooperation rational?",
+          "codeSnippet": null,
+          "options": [
+            "Defecting today invites retaliation in every later round",
+            "The payoffs change",
+            "Players forget past rounds",
+            "The game becomes zero-sum"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "The shadow of the future outweighs the one-round gain."
+        },
+        {
+          "question": "Which property lets tit-for-tat recover after a conflict?",
+          "codeSnippet": null,
+          "options": [
+            "It is forgiving — it cooperates as soon as the opponent does",
+            "It is nice",
+            "It is clear",
+            "It is retaliating"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "Forgiveness is what stops a single defection becoming permanent war."
+        },
+        {
+          "question": "What happens when both players know the final round in advance?",
+          "codeSnippet": null,
+          "options": [
+            "Cooperation unravels backwards from the last round",
+            "Cooperation becomes stronger",
+            "Nothing changes",
+            "The game has no equilibrium"
+          ],
+          "correctOptionIndex": 0,
+          "explanation": "With no future left to protect, defection is best in the last round — and so on backwards."
+        }
+      ]
     }
   ]
 }
