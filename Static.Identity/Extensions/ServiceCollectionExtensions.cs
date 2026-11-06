@@ -67,9 +67,15 @@ public static class ServiceCollectionExtensions
                     {
                         options.Authority = authority;
 
-                        // Security: require HTTPS in production.
-                        // In development Keycloak typically runs over HTTP.
-                        options.RequireHttpsMetadata = isProduction;
+                        // Security: require HTTPS when fetching Keycloak's signing keys.
+                        // Defaults to on in production, but can be turned off with
+                        // Keycloak__RequireHttpsMetadata=false when the API reaches
+                        // Keycloak over a private Docker network (e.g. http://keycloak:8080),
+                        // where the traffic never leaves the host.
+                        options.RequireHttpsMetadata =
+                            bool.TryParse(section["RequireHttpsMetadata"], out var requireHttps)
+                                ? requireHttps
+                                : isProduction;
 
                         options.TokenValidationParameters = new()
                         {
