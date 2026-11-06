@@ -32,6 +32,7 @@ internal sealed class GetLessonsQueryHandler(IGenericRepository<Lesson> lessonRe
                 l.Category.ToString(),
                 l.OrderIndex,
                 l.CodeExamples.Count(e => !e.IsDeleted),
+                l.GroupName,
                 l.Difficulty,
                 l.EstimatedMinutes,
                 l.IsPublished))
