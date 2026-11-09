@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Protocols;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -102,6 +104,23 @@ public static class ServiceCollectionExtensions
 
                     options.RequireHttpsMetadata = requireHttpsMetadata;
 
+                    // Signing keys come from the configured base URL rather than the
+                    // jwks_uri in Keycloak's discovery document, which Keycloak stamps with
+                    // its public hostname even for a private-network request. See
+                    // KeycloakConfigurationRetriever for why that silently leaves the handler
+                    // with no keys at all.
+                    //
+                    // Supplying a ConfigurationManager also takes over the HTTPS check the
+                    // JWT handler would otherwise apply to the metadata address, so
+                    // RequireHttpsMetadata is enforced here on the document retriever
+                    // instead — same setting, same meaning.
+                    options.ConfigurationManager =
+                        new ConfigurationManager<OpenIdConnectConfiguration>(
+                            $"{authority}/.well-known/openid-configuration",
+                            new KeycloakConfigurationRetriever(
+                                $"{authority}/protocol/openid-connect/certs"),
+                            new HttpDocumentRetriever { RequireHttps = requireHttpsMetadata });
+
                     options.TokenValidationParameters = new()
                     {
                         ValidateIssuer           = true,
@@ -159,7 +178,8 @@ public static class ServiceCollectionExtensions
             authority:            $"{baseUrl}/realms/{realm}",
             validIssuers:         validIssuers,
             clientId:             clientId,
-            requireHttpsMetadata: section["RequireHttpsMetadata"] ?? "(unset — defaults to on in production)"));
+            requireHttpsMetadata: section["RequireHttpsMetadata"] ?? "(unset — defaults to on in production)",
+            jwksAddress:          $"{authority}/protocol/openid-connect/certs"));
 
         return services;
     }
@@ -172,18 +192,21 @@ public static class ServiceCollectionExtensions
         string   authority,
         string[] validIssuers,
         string?  clientId,
-        string   requireHttpsMetadata) : IHostedService
+        string   requireHttpsMetadata,
+        string   jwksAddress) : IHostedService
     {
         public Task StartAsync(CancellationToken cancellationToken)
         {
             logger.LogInformation(
                 "Keycloak authentication active — authority: {Authority}, "
                 + "accepted issuers: {ValidIssuers}, client: {ClientId}, "
-                + "RequireHttpsMetadata: {RequireHttpsMetadata}",
+                + "RequireHttpsMetadata: {RequireHttpsMetadata}, "
+                + "signing keys: {JwksAddress}",
                 authority,
                 string.Join(", ", validIssuers),
                 clientId,
-                requireHttpsMetadata);
+                requireHttpsMetadata,
+                jwksAddress);
 
             return Task.CompletedTask;
         }
