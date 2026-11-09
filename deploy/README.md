@@ -22,33 +22,33 @@ there (or in the env file it passes to `docker run` / `docker compose`).
 | `Email__Host` *(and `Port`, `UseSsl`, `Username`, `Password`, `FromAddress`)* | *(your SMTP relay)* | Optional. Without it invitations are still issued and valid, but no email is sent — see below. |
 | `Invitations__ExpiryHours` | `72` *(default)* | How long an invitation link stays redeemable. |
 
-## Keycloak must also be set up for this (`KC_HOSTNAME_BACKCHANNEL_DYNAMIC`)
+## Keycloak's hostname settings no longer affect token validation
 
-Two settings on the **keycloak** service matter to the API:
+Historically this deployment also needed `KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true` on the
+keycloak service. It does not any more, and you should not need to set it.
 
-```yaml
-KC_HOSTNAME: "https://<your domain>"
-KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"   # <- required
-```
+The problem it worked around: `KC_HOSTNAME` makes Keycloak advertise the **public** URL
+everywhere, including the `jwks_uri` inside the discovery document it serves on the
+private network. The API container cannot resolve that public hostname, so it fetched the
+metadata, failed to fetch the key set behind it, and ended up with **no signing keys at
+all** — every token rejected with *"The signature key was not found"*, regardless of its
+`kid`, while `/auth/login` kept working because it never validates a token.
 
-`KC_HOSTNAME` alone makes Keycloak advertise the **public** URL everywhere, including
-the `jwks_uri` inside the discovery document it serves on the private network. The API
-container cannot resolve that public hostname, so it retrieves the metadata, fails to
-fetch the key set behind it, and ends up with **no signing keys at all** — every token
-is then rejected with *"The signature key was not found"*, regardless of its `kid`.
+The API now takes signing keys from `Keycloak__BaseUrl` directly rather than from the
+advertised `jwks_uri` (see `KeycloakConfigurationRetriever`). Keys come from the same
+realm either way; the only change is that their address comes from configuration instead
+of a field in a document, which also removes a dependency on public DNS, TLS and hairpin
+routing. Verified against a Keycloak configured with an unresolvable `KC_HOSTNAME` and no
+backchannel-dynamic flag: tokens validate.
 
-`KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true` makes Keycloak build backchannel URLs from the
-requesting host, so an internal request to
-`http://keycloak:8080/realms/static/.well-known/openid-configuration` returns an
-internal `jwks_uri` while browser-facing URLs stay public.
-
-Verify it from inside the API container — `python3` is in the image:
+The startup log states where keys are being read from:
 
 ```bash
-docker exec static-api python3 -c "import urllib.request,json;d=json.load(urllib.request.urlopen('http://keycloak:8080/realms/static/.well-known/openid-configuration',timeout=10));print('jwks:',d['jwks_uri']);print('kids:',[k['kid'] for k in json.load(urllib.request.urlopen(d['jwks_uri'],timeout=10))['keys']])"
+docker logs static-api 2>&1 | grep -i "Keycloak authentication active"
 ```
 
-`jwks:` must be an `http://keycloak:8080/...` URL and `kids:` must be non-empty.
+If you ever point the API at a Keycloak on another host, that address is what must be
+reachable — the discovery document's own `jwks_uri` is ignored.
 
 ## Why `Keycloak__RequireHttpsMetadata=false` is needed
 
@@ -91,7 +91,7 @@ curl -s -i -H "Authorization: Bearer <header>.<payload>.<junk>" \
 | --- | --- |
 | *(200 response wrapping `{"code":500}`)* | `RequireHttpsMetadata` is still on |
 | `The issuer '…' is invalid` | the token's `iss` is not accepted — check `Keycloak__PublicBaseUrl` |
-| `The signature key was not found` | the key set is empty or wrong — check `KC_HOSTNAME_BACKCHANNEL_DYNAMIC` |
+| `The signature key was not found` | the key set is empty or wrong — check that `Keycloak__BaseUrl` is reachable from the container and serves the realm that issued the token |
 | `The signature is invalid` | configuration is correct; that particular signature failed |
 | `The token expired at '…'` | configuration is correct; the token is simply old |
 
