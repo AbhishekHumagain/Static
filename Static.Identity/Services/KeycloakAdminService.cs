@@ -38,7 +38,7 @@ internal sealed class KeycloakAdminService(
         var token = await GetAdminTokenAsync(ct);
 
         var userId = await CreateKeycloakUserAsync(token, username, email, firstName, lastName, ct);
-        await SetPasswordAsync(token, userId, password, ct);
+        await ApplyPasswordAsync(token, userId, password, ct);
 
         var role = await GetRealmRoleAsync(token, roleName, ct);
         await AssignRoleAsync(token, userId, role, ct);
@@ -68,6 +68,63 @@ internal sealed class KeycloakAdminService(
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var res = await httpClient.SendAsync(req, ct);
         res.EnsureSuccessStatusCode();
+    }
+
+    public async Task<bool> EmailExistsAsync(string email, CancellationToken ct = default)
+    {
+        var token = await GetAdminTokenAsync(ct);
+
+        // exact=true so "a@b.com" does not match "aa@b.com"; briefRepresentation keeps
+        // the payload small since only the count matters here.
+        var url = $"{UsersEndpoint}?email={Uri.EscapeDataString(email)}&exact=true&briefRepresentation=true";
+
+        using var req = BuildGet(url, token);
+        var res = await httpClient.SendAsync(req, ct);
+        res.EnsureSuccessStatusCode();
+
+        using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
+        return doc.RootElement.GetArrayLength() > 0;
+    }
+
+    public async Task UpdateUserAsync(
+        string userId,
+        string? firstName = null,
+        string? lastName = null,
+        string? email = null,
+        CancellationToken ct = default)
+    {
+        // Keycloak's user update is a merge, but only over the keys present in the body,
+        // so omitted fields are left alone rather than cleared.
+        var payload = new Dictionary<string, object>();
+        if (firstName is not null) payload["firstName"] = firstName;
+        if (lastName  is not null) payload["lastName"]  = lastName;
+        if (email     is not null) payload["email"]     = email;
+
+        if (payload.Count == 0) return;
+
+        var token = await GetAdminTokenAsync(ct);
+
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"{UsersEndpoint}/{userId}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Content = new StringContent(
+            JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+
+        var res = await httpClient.SendAsync(request, ct);
+
+        if (res.StatusCode == HttpStatusCode.Conflict)
+            throw new InvalidOperationException("That email address is already in use.");
+
+        res.EnsureSuccessStatusCode();
+
+        logger.LogInformation("Updated Keycloak profile for user {UserId}", userId);
+    }
+
+    public async Task SetPasswordAsync(string userId, string newPassword, CancellationToken ct = default)
+    {
+        var token = await GetAdminTokenAsync(ct);
+        await ApplyPasswordAsync(token, userId, newPassword, ct);
+
+        logger.LogInformation("Reset password for Keycloak user {UserId}", userId);
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────
@@ -123,7 +180,7 @@ internal sealed class KeycloakAdminService(
         return location.Split('/').Last();
     }
 
-    private async Task SetPasswordAsync(string token, string userId, string password, CancellationToken ct)
+    private async Task ApplyPasswordAsync(string token, string userId, string password, CancellationToken ct)
     {
         var payload = new { type = "password", value = password, temporary = false };
         var url = $"{UsersEndpoint}/{userId}/reset-password";
