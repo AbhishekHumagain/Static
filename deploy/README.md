@@ -11,13 +11,44 @@ there (or in the env file it passes to `docker run` / `docker compose`).
 | --- | --- | --- |
 | `Keycloak__BaseUrl` | `http://keycloak:8080` | How the API reaches Keycloak. Must be on the same Docker network as the API. |
 | `Keycloak__RequireHttpsMetadata` | `false` | See below. Only safe because this traffic stays on the private network. |
-| `Keycloak__PublicBaseUrl` | `https://<your domain>` *(only if browsers reach Keycloak directly)* | Accepts tokens issued under the public hostname as well. |
+| `Keycloak__PublicBaseUrl` | `https://<your domain>` | Required whenever Keycloak has `KC_HOSTNAME` set: it stamps that hostname into `iss`, which the API would otherwise reject. |
 | `Keycloak__Realm` | `static` | |
 | `Keycloak__ClientId` | `static-client` | |
 | `Keycloak__ClientSecret` | *(realm client secret)* | |
 | `PlantUml__BaseUrl` | `http://plantuml-server:8080` | |
 | `ConnectionStrings__DefaultConnection` | *(Postgres)* | |
 | `ASPNETCORE_URLS` | `http://+:8080` | Set by the Dockerfile. The host port mapping must target **8080**, not 5200. |
+| `App__EndUserAppUrl` | `https://<your domain>` | Front-end base URL. Teacher-invitation links are built from it. |
+| `Email__Host` *(and `Port`, `UseSsl`, `Username`, `Password`, `FromAddress`)* | *(your SMTP relay)* | Optional. Without it invitations are still issued and valid, but no email is sent — see below. |
+| `Invitations__ExpiryHours` | `72` *(default)* | How long an invitation link stays redeemable. |
+
+## Keycloak must also be set up for this (`KC_HOSTNAME_BACKCHANNEL_DYNAMIC`)
+
+Two settings on the **keycloak** service matter to the API:
+
+```yaml
+KC_HOSTNAME: "https://<your domain>"
+KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"   # <- required
+```
+
+`KC_HOSTNAME` alone makes Keycloak advertise the **public** URL everywhere, including
+the `jwks_uri` inside the discovery document it serves on the private network. The API
+container cannot resolve that public hostname, so it retrieves the metadata, fails to
+fetch the key set behind it, and ends up with **no signing keys at all** — every token
+is then rejected with *"The signature key was not found"*, regardless of its `kid`.
+
+`KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true` makes Keycloak build backchannel URLs from the
+requesting host, so an internal request to
+`http://keycloak:8080/realms/static/.well-known/openid-configuration` returns an
+internal `jwks_uri` while browser-facing URLs stay public.
+
+Verify it from inside the API container — `python3` is in the image:
+
+```bash
+docker exec static-api python3 -c "import urllib.request,json;d=json.load(urllib.request.urlopen('http://keycloak:8080/realms/static/.well-known/openid-configuration',timeout=10));print('jwks:',d['jwks_uri']);print('kids:',[k['kid'] for k in json.load(urllib.request.urlopen(d['jwks_uri'],timeout=10))['keys']])"
+```
+
+`jwks:` must be an `http://keycloak:8080/...` URL and `kids:` must be non-empty.
 
 ## Why `Keycloak__RequireHttpsMetadata=false` is needed
 
@@ -47,3 +78,70 @@ docker logs --tail 200 static-api 2>&1 | grep -i "authentication failed"
 - `IDX10205: Issuer validation failed` → the token's `iss` is not in `accepted issuers`;
   set `Keycloak__PublicBaseUrl` to the host in the message, or fix `Keycloak__BaseUrl`.
 - `IDX10223: Lifetime validation failed` → clock drift on the VPS; the handler allows none.
+
+A quick way to tell these apart from outside, without SSH: send a syntactically valid
+JWT with a junk signature and read the `WWW-Authenticate` header.
+
+```bash
+curl -s -i -H "Authorization: Bearer <header>.<payload>.<junk>" \
+  https://<your domain>/api/playground/lessons?category=OOP | head -8
+```
+
+| `error_description` | Meaning |
+| --- | --- |
+| *(200 response wrapping `{"code":500}`)* | `RequireHttpsMetadata` is still on |
+| `The issuer '…' is invalid` | the token's `iss` is not accepted — check `Keycloak__PublicBaseUrl` |
+| `The signature key was not found` | the key set is empty or wrong — check `KC_HOSTNAME_BACKCHANNEL_DYNAMIC` |
+| `The signature is invalid` | configuration is correct; that particular signature failed |
+| `The token expired at '…'` | configuration is correct; the token is simply old |
+
+Vary the `iss` in the payload to find which issuer the API accepts: whichever value
+stops producing *"The issuer … is invalid"* is its configured one.
+
+## Teacher invitations without a mail server
+
+Teachers cannot self-register. An administrator issues an invitation and the invitee
+redeems a single-use link, so the link has to reach them somehow.
+
+If `Email__Host` is unset the application does not fail — it logs the message and returns
+the acceptance link to the administrator who created it, which the admin UI shows with a
+copy button. That makes the feature usable before SMTP exists, and the same code path
+starts sending email the moment the host is configured; no redeployment of anything else
+is needed.
+
+Two things to set even when you have no SMTP relay:
+
+- `App__EndUserAppUrl` — invitation links are built from it. Wrong value, unusable links.
+- `Invitations__AcceptPath` — only if the front-end route ever moves from `/invite`.
+
+To check which sender is active, look for this line at startup:
+
+```bash
+docker logs static-api 2>&1 | grep -i "Email is not configured"
+```
+
+It appears per unsent message, with the full invitation link in the body.
+
+## Profile photos are stored in Postgres, not object storage
+
+This deployment has no S3 bucket — `AWS__AccessKey`/`AWS__SecretKey` are placeholders —
+so avatars go in the database, in a `UserAvatar` table keyed by the user's id.
+
+That is a deliberate trade. A file written inside the container would not survive a
+redeploy, and the alternative of standing up object storage is a lot of moving parts for
+an image that is a few tens of kilobytes. Avatars are capped at 512 KB server-side, and
+the browser downscales to 256px before uploading, so rows stay small. They sit in their
+own table rather than on `User` so that reading a profile does not load the image bytes.
+
+Nothing extra to configure. Two things worth knowing:
+
+- `GET /api/profile/photo/{userId}` is **anonymous**, because an `<img>` tag cannot send a
+  bearer token. The id is the unguessable Keycloak subject and the response is only the
+  picture, so it exposes nothing an authenticated page would not already show. If that is
+  ever not acceptable, the alternative is signed URLs.
+- Only PNG, JPEG and WebP are accepted, and the file's magic bytes are checked against the
+  declared content type. SVG is refused outright: it is a document that can carry script,
+  and an avatar has no need for it.
+
+If you later add object storage, the change is confined to the upload and serve handlers;
+`User.PhotoUrl` already holds whatever path or URL the image lives at.
