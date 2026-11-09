@@ -5,9 +5,15 @@ using Static.Application.EndUser.Users.Commands;
 namespace Static.API.Controllers.EndUser.Users;
 
 /// <summary>
-/// User-registration endpoints: enrol students and teachers.
-/// Creates the user in Keycloak and returns the new Keycloak user ID
-/// which the caller uses to create the matching local profile.
+/// Public user registration. Creates the user in Keycloak and returns the new Keycloak
+/// user ID, which also becomes the id of the matching local profile.
+/// <para>
+/// Students only. Teachers cannot self-register: a Teacher account can be created only by
+/// redeeming an administrator's invitation (<c>POST /api/invitations/{token}/accept</c>)
+/// or by an administrator directly (<c>POST /api-bo/users/teachers</c>). Do not add a
+/// teacher endpoint here — this controller is anonymous, so it would let anyone grant
+/// themselves a teaching role.
+/// </para>
 /// </summary>
 [Route("api/users")]
 public sealed class UsersController : ApiControllerBase
@@ -38,60 +44,17 @@ public sealed class UsersController : ApiControllerBase
                 new { userId, role = "Student" }),
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
     }
-
-    /// <summary>
-    /// Register a new teacher account.
-    /// Assigns the "Teacher" realm role in Keycloak.
-    /// </summary>
-    [HttpPost("teachers")]
-    [ProducesResponseType(StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    [ProducesResponseType(StatusCodes.Status502BadGateway)]
-    public async Task<IActionResult> RegisterTeacher(
-        [FromBody] RegisterTeacherRequest request, CancellationToken ct)
-    {
-        var result = await Mediator.Send(
-            new RegisterTeacherCommand(
-                request.Username,
-                request.Email,
-                request.FirstName,
-                request.LastName,
-                request.Password), ct);
-
-        return result.Match<IActionResult>(
-            userId => CreatedAtAction(
-                nameof(RegisterTeacher),
-                new { userId },
-                new { userId, role = "Teacher" }),
-            error => Problem(detail: error.Message, statusCode: (int)error.Code));
-    }
 }
 
-// ── Request models ─────────────────────────────────────────────────────────────
-/// <summary>
-/// 
-/// </summary>
-/// <param name="Username"></param>
-/// <param name="Email"></param>
-/// <param name="FirstName"></param>
-/// <param name="LastName"></param>
-/// <param name="Password"></param>
-public sealed record RegisterStudentRequest(
-    string Username,
-    string Email,
-    string FirstName,
-    string LastName,
-    string Password);
+// ── Request models ────────────────────────────────────────────────────────────
 
-/// <summary>
-/// 
-/// </summary>
-/// <param name="Username"></param>
-/// <param name="Email"></param>
-/// <param name="FirstName"></param>
-/// <param name="LastName"></param>
-/// <param name="Password"></param>
-public sealed record RegisterTeacherRequest(
+/// <summary>Details for a new student account.</summary>
+/// <param name="Username">Sign-in name. Must be unique in the realm.</param>
+/// <param name="Email">Email address. Must be unique in the realm.</param>
+/// <param name="FirstName">Given name.</param>
+/// <param name="LastName">Family name.</param>
+/// <param name="Password">Chosen password.</param>
+public sealed record RegisterStudentRequest(
     string Username,
     string Email,
     string FirstName,
