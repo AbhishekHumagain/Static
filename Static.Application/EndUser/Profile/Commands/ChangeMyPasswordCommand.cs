@@ -1,0 +1,83 @@
+using System.Net;
+using FluentValidation;
+using Static.Application.Common.CurrentUserService;
+using Static.Identity.Services;
+using Static.MediatR.Command;
+using Static.Results;
+
+namespace Static.Application.EndUser.Profile.Commands;
+
+/// <summary>
+/// Changes the signed-in user's password.
+/// <para>
+/// The current password is re-verified against Keycloak first. The caller already holds a
+/// valid access token, but a token can be a stale tab or a stolen one — requiring the
+/// existing password is what stops a hijacked session from locking the owner out.
+/// </para>
+/// <para>
+/// Marked <see cref="INonTransactionalCommand"/>: the password lives only in Keycloak, so
+/// there is nothing to commit, and two sequential calls to an external service should not
+/// hold a database transaction open.
+/// </para>
+/// </summary>
+public sealed record ChangeMyPasswordCommand(
+    string CurrentPassword,
+    string NewPassword) : ICommand, INonTransactionalCommand;
+
+public sealed class ChangeMyPasswordCommandValidator : AbstractValidator<ChangeMyPasswordCommand>
+{
+    public ChangeMyPasswordCommandValidator()
+    {
+        RuleFor(x => x.CurrentPassword).NotEmpty();
+        RuleFor(x => x.NewPassword).NotEmpty().MinimumLength(8)
+            .WithMessage("Choose a new password of at least 8 characters.");
+    }
+}
+
+internal sealed class ChangeMyPasswordCommandHandler(
+    ICurrentUserService currentUser,
+    IKeycloakService keycloak,
+    IKeycloakAdminService identity) : ICommandHandler<ChangeMyPasswordCommand>
+{
+    public async Task<Result> Handle(
+        ChangeMyPasswordCommand request, CancellationToken cancellationToken)
+    {
+        if (currentUser.UserIdOrNull is not { } userId)
+            return ProfileErrors.NotSignedIn;
+
+        if (request.CurrentPassword == request.NewPassword)
+            return ProfileErrors.SamePassword;
+
+        // Verified by asking Keycloak for a token with the supplied credentials — the
+        // only way to check a password we deliberately never store or see. This needs the
+        // real username: signing in as anything else fails, which would reject every
+        // correct password.
+        if (currentUser.Username() is not { } username)
+            return ProfileErrors.UsernameUnavailable;
+
+        try
+        {
+            await keycloak.LoginAsync(username, request.CurrentPassword, cancellationToken);
+        }
+        catch (HttpRequestException ex) when (
+            ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.BadRequest)
+        {
+            return ProfileErrors.CurrentPasswordWrong;
+        }
+        catch (HttpRequestException)
+        {
+            return ProfileErrors.IdentityProviderUnavailable;
+        }
+
+        try
+        {
+            await identity.SetPasswordAsync(userId.ToString(), request.NewPassword, cancellationToken);
+        }
+        catch (HttpRequestException)
+        {
+            return ProfileErrors.IdentityProviderUnavailable;
+        }
+
+        return Result.Success();
+    }
+}
