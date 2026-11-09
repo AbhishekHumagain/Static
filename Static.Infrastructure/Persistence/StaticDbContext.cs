@@ -24,6 +24,8 @@ public class StaticDbContext(
     public DbSet<UserNotification> UserNotification => Set<UserNotification>();
     public DbSet<User> User => Set<User>();
     public DbSet<UserLoginAttempt> UserLoginAttempt => Set<UserLoginAttempt>();
+    public DbSet<TeacherInvitation> TeacherInvitation => Set<TeacherInvitation>();
+    public DbSet<UserAvatar> UserAvatar => Set<UserAvatar>();
     public DbSet<Lesson> Lesson => Set<Lesson>();
     public DbSet<CodeExample> CodeExample => Set<CodeExample>();
     public DbSet<LessonContentBlock> LessonContentBlock => Set<LessonContentBlock>();
@@ -55,6 +57,34 @@ public class StaticDbContext(
         builder.Entity<User>()
                .HasIndex(d => d.NickName)
                .IsUnique();
+
+        // Avatars — one row per user, keyed by the user's own id.
+        builder.Entity<UserAvatar>(b =>
+        {
+            b.Property(x => x.Content).IsRequired();
+            b.Property(x => x.ContentType)
+             .HasMaxLength(Domain.Entities.UserAvatar.ContentTypeLength)
+             .IsRequired();
+        });
+
+        // Teacher invitations
+        builder.Entity<TeacherInvitation>(b =>
+        {
+            b.Property(x => x.Email).HasMaxLength(Domain.Entities.TeacherInvitation.EmailLength).IsRequired();
+            b.Property(x => x.TokenHash).HasMaxLength(Domain.Entities.TeacherInvitation.TokenHashLength).IsRequired();
+            b.Property(x => x.FirstName).HasMaxLength(Domain.Entities.TeacherInvitation.NameLength);
+            b.Property(x => x.LastName).HasMaxLength(Domain.Entities.TeacherInvitation.NameLength);
+            b.Property(x => x.Note).HasMaxLength(Domain.Entities.TeacherInvitation.NoteLength);
+
+            // Redemption looks the invitation up by token hash alone, so this must be
+            // unique and indexed. Not filtered on IsDeleted: a hash must never be
+            // reusable, even after the row is soft-deleted.
+            b.HasIndex(x => x.TokenHash).IsUnique();
+
+            // Admin screens list by recipient and by state.
+            b.HasIndex(x => x.Email);
+            b.HasIndex(x => new { x.Status, x.ExpiresAt });
+        });
 
         // Playground — JSON payloads are stored as jsonb
         builder.Entity<CodeExample>()

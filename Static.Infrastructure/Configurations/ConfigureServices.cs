@@ -28,6 +28,9 @@ using Static.Infrastructure.Services.AmazonService.S3;
 using Static.Infrastructure.Services.AmazonService.SNS;
 using Static.Infrastructure.Services.AmazonService.SQS;
 using Static.Infrastructure.Services.Cache;
+using Static.Infrastructure.Services.Email;
+using Static.Application.Common.Email;
+using Static.Application.Common.Invitations;
 using Static.Infrastructure.Services.CloudFlareService;
 using Static.Infrastructure.Services.RabbitMqService;
 using Static.Infrastructure.Services.CodeExecution;
@@ -125,6 +128,32 @@ public static class ConfigureServices
         #region Injected Services
 
         #region Scoped
+
+        #region Teacher invitations and email
+
+        services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.Section));
+
+        // AppBaseUrl falls back to the front-end URL the app already knows about, so a
+        // deployment that sets App:EndUserAppUrl needs no invitation-specific config.
+        services.AddOptions<InvitationOptions>()
+                .Bind(configuration.GetSection(InvitationOptions.Section))
+                .PostConfigure(o =>
+                {
+                    if (string.IsNullOrWhiteSpace(o.AppBaseUrl))
+                        o.AppBaseUrl = configuration["App:EndUserAppUrl"] ?? string.Empty;
+                });
+
+        services.AddScoped<IInvitationTokenService, InvitationTokenService>();
+
+        // Pick the sender from configuration rather than the environment: the logging
+        // sender must never stand in where delivery is expected, and SMTP must never be
+        // attempted where it was not set up.
+        if (!string.IsNullOrWhiteSpace(configuration[$"{EmailOptions.Section}:Host"]))
+            services.AddScoped<IEmailSender, SmtpEmailSender>();
+        else
+            services.AddScoped<IEmailSender, LoggingEmailSender>();
+
+        #endregion
 
         services.AddScoped<AuditingSaveChangesInterceptor>();
         services.AddScoped<IStaticDbContext>(provider => provider.GetRequiredService<StaticDbContext>());
