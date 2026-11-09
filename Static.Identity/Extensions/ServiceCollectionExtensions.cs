@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Static.Identity.Options;
 using Static.Identity.Services;
@@ -44,77 +45,150 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient<IKeycloakAdminService, KeycloakAdminService>();
 
         // JWT Bearer scheme for Keycloak token validation
-        var section  = configuration.GetSection(KeycloakOptions.Section);
-        var baseUrl  = section["BaseUrl"];
-        var realm    = section["Realm"];
-        var clientId = section["ClientId"];
+        var section    = configuration.GetSection(KeycloakOptions.Section);
+        var baseUrl    = section["BaseUrl"]?.TrimEnd('/');
+        var publicUrl  = section["PublicBaseUrl"]?.TrimEnd('/');
+        var realm      = section["Realm"];
+        var clientId   = section["ClientId"];
 
-        if (!string.IsNullOrWhiteSpace(baseUrl) && !string.IsNullOrWhiteSpace(realm))
-        {
-            var authority = $"{baseUrl}/realms/{realm}";
+        // Fail fast rather than silently skipping registration. Without the Keycloak
+        // scheme, [Authorize] falls back to the legacy symmetric-key "Bearer" scheme,
+        // which rejects every Keycloak token — so a deployment that forgets these two
+        // variables comes up healthy and answers 401 to every authenticated request
+        // while /auth/login keeps working. That is very hard to diagnose; a startup
+        // failure is not.
+        var missing = new List<string>();
+        if (string.IsNullOrWhiteSpace(baseUrl)) missing.Add($"{KeycloakOptions.Section}:BaseUrl");
+        if (string.IsNullOrWhiteSpace(realm))   missing.Add($"{KeycloakOptions.Section}:Realm");
 
-            // Set "Keycloak" as the application-wide default scheme.
-            // This means [Authorize] without an explicit scheme uses Keycloak JWT validation.
-            // The legacy symmetric-key Bearer scheme (AddAuthService) remains registered
-            // for backward compatibility but is no longer the default.
-            services.AddAuthentication(options =>
+        if (missing.Count > 0)
+            throw new InvalidOperationException(
+                $"Keycloak authentication is not configured: {string.Join(" and ", missing)} "
+                + "must be set (e.g. Keycloak__BaseUrl=http://keycloak:8080, Keycloak__Realm=static). "
+                + "Without them no token can be validated and every authenticated request would fail.");
+
+        var authority = $"{baseUrl}/realms/{realm}";
+
+        // Keycloak stamps "iss" with the host it was reached on, so a deployment
+        // where the API uses the private address and browsers use a public domain
+        // produces two legitimate issuers. Accept both when PublicBaseUrl is set.
+        var validIssuers = string.IsNullOrWhiteSpace(publicUrl) || publicUrl == baseUrl
+            ? new[] { authority }
+            : new[] { authority, $"{publicUrl}/realms/{realm}" };
+
+        // Set "Keycloak" as the application-wide default scheme.
+        // This means [Authorize] without an explicit scheme uses Keycloak JWT validation.
+        // The legacy symmetric-key Bearer scheme (AddAuthService) remains registered
+        // for backward compatibility but is no longer the default.
+        services.AddAuthentication(options =>
+                {
+                    options.DefaultAuthenticateScheme = KeycloakScheme;
+                    options.DefaultChallengeScheme    = KeycloakScheme;
+                    options.DefaultForbidScheme       = KeycloakScheme;
+                })
+                .AddJwtBearer(KeycloakScheme, options =>
+                {
+                    options.Authority = authority;
+
+                    // Security: require HTTPS when fetching Keycloak's signing keys.
+                    // Defaults to on in production, but can be turned off with
+                    // Keycloak__RequireHttpsMetadata=false when the API reaches
+                    // Keycloak over a private Docker network (e.g. http://keycloak:8080),
+                    // where the traffic never leaves the host.
+                    var requireHttpsMetadata =
+                        bool.TryParse(section["RequireHttpsMetadata"], out var requireHttps)
+                            ? requireHttps
+                            : isProduction;
+
+                    options.RequireHttpsMetadata = requireHttpsMetadata;
+
+                    options.TokenValidationParameters = new()
                     {
-                        options.DefaultAuthenticateScheme = KeycloakScheme;
-                        options.DefaultChallengeScheme    = KeycloakScheme;
-                        options.DefaultForbidScheme       = KeycloakScheme;
-                    })
-                    .AddJwtBearer(KeycloakScheme, options =>
+                        ValidateIssuer           = true,
+                        ValidIssuers             = validIssuers,
+                        // Keycloak tokens carry "aud": "account" by default.
+                        // We validate it explicitly to prevent token reuse across services.
+                        ValidateAudience         = true,
+                        ValidAudiences           = ["account", clientId ?? string.Empty],
+                        ValidateLifetime         = true,
+                        // Zero clock skew — tokens are short-lived; do not allow drift.
+                        ClockSkew                = TimeSpan.Zero,
+                        ValidateIssuerSigningKey = true,
+                        // Map Keycloak claims to ASP.NET Core conventions
+                        RoleClaimType            = ClaimTypes.Role,
+                        NameClaimType            = "preferred_username"
+                    };
+
+                    options.Events = new JwtBearerEvents
                     {
-                        options.Authority = authority;
-
-                        // Security: require HTTPS when fetching Keycloak's signing keys.
-                        // Defaults to on in production, but can be turned off with
-                        // Keycloak__RequireHttpsMetadata=false when the API reaches
-                        // Keycloak over a private Docker network (e.g. http://keycloak:8080),
-                        // where the traffic never leaves the host.
-                        options.RequireHttpsMetadata =
-                            bool.TryParse(section["RequireHttpsMetadata"], out var requireHttps)
-                                ? requireHttps
-                                : isProduction;
-
-                        options.TokenValidationParameters = new()
+                        OnTokenValidated = context =>
                         {
-                            ValidateIssuer           = true,
-                            ValidIssuer              = authority,
-                            // Keycloak tokens carry "aud": "account" by default.
-                            // We validate it explicitly to prevent token reuse across services.
-                            ValidateAudience         = true,
-                            ValidAudiences           = ["account", clientId ?? string.Empty],
-                            ValidateLifetime         = true,
-                            // Zero clock skew — tokens are short-lived; do not allow drift.
-                            ClockSkew                = TimeSpan.Zero,
-                            ValidateIssuerSigningKey = true,
-                            // Map Keycloak claims to ASP.NET Core conventions
-                            RoleClaimType            = ClaimTypes.Role,
-                            NameClaimType            = "preferred_username"
-                        };
-
-                        options.Events = new JwtBearerEvents
+                            MapKeycloakRoles(context, clientId);
+                            return Task.CompletedTask;
+                        },
+                        // Security: log authentication failures for observability
+                        OnAuthenticationFailed = context =>
                         {
-                            OnTokenValidated = context =>
-                            {
-                                MapKeycloakRoles(context, clientId);
-                                return Task.CompletedTask;
-                            },
-                            // Security: log authentication failures for observability
-                            OnAuthenticationFailed = context =>
-                            {
-                                var logger = context.HttpContext.RequestServices
-                                    .GetRequiredService<Microsoft.Extensions.Logging.ILogger<JwtBearerHandler>>();
-                                logger.LogWarning("Keycloak JWT authentication failed: {Error}",
-                                    context.Exception.Message);
-                                return Task.CompletedTask;
-                            }
-                        };
-                    });
-        }
+                            var logger = context.HttpContext.RequestServices
+                                .GetRequiredService<Microsoft.Extensions.Logging.ILogger<JwtBearerHandler>>();
+
+                            // The configured values are logged alongside the error because
+                            // the usual causes are configuration, not the token: an issuer
+                            // the API does not accept, or signing keys it refused to fetch
+                            // over plain HTTP. Without them the message alone is ambiguous.
+                            logger.LogWarning(
+                                "Keycloak JWT authentication failed: {Error} "
+                                + "(authority: {Authority}, accepted issuers: {ValidIssuers}, "
+                                + "RequireHttpsMetadata: {RequireHttpsMetadata})",
+                                context.Exception.Message,
+                                authority,
+                                string.Join(", ", validIssuers),
+                                requireHttpsMetadata);
+
+                            return Task.CompletedTask;
+                        }
+                    };
+                });
+
+        // Logged once at startup so the settings behind a 401 can be read straight from
+        // the deployment's own logs, without having to reproduce anything. Registered as
+        // a hosted service rather than written into the request pipeline, because the API
+        // wires UseAuthentication itself and never calls UseKeycloakIdentity.
+        services.AddSingleton<IHostedService>(sp => new KeycloakConfigurationLogger(
+            sp.GetRequiredService<ILoggerFactory>().CreateLogger("Static.Identity.Keycloak"),
+            authority:            $"{baseUrl}/realms/{realm}",
+            validIssuers:         validIssuers,
+            clientId:             clientId,
+            requireHttpsMetadata: section["RequireHttpsMetadata"] ?? "(unset — defaults to on in production)"));
 
         return services;
+    }
+
+    /// <summary>
+    /// Writes the effective Keycloak authentication settings to the log at startup.
+    /// </summary>
+    private sealed class KeycloakConfigurationLogger(
+        ILogger  logger,
+        string   authority,
+        string[] validIssuers,
+        string?  clientId,
+        string   requireHttpsMetadata) : IHostedService
+    {
+        public Task StartAsync(CancellationToken cancellationToken)
+        {
+            logger.LogInformation(
+                "Keycloak authentication active — authority: {Authority}, "
+                + "accepted issuers: {ValidIssuers}, client: {ClientId}, "
+                + "RequireHttpsMetadata: {RequireHttpsMetadata}",
+                authority,
+                string.Join(", ", validIssuers),
+                clientId,
+                requireHttpsMetadata);
+
+            return Task.CompletedTask;
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     /// <summary>
