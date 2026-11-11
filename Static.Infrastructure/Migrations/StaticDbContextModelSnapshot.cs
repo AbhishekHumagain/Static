@@ -1032,6 +1032,9 @@ namespace Static.Infrastructure.Migrations
                     b.Property<DateTime?>("DeletionTime")
                         .HasColumnType("timestamp without time zone");
 
+                    b.Property<DateTime?>("EmailSentAt")
+                        .HasColumnType("timestamp without time zone");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
@@ -1043,6 +1046,10 @@ namespace Static.Infrastructure.Migrations
 
                     b.Property<Guid?>("LastModifierUserId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Link")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<string>("Message")
                         .HasColumnType("text");

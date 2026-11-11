@@ -7,6 +7,8 @@ using Static.Domain.Entities.Playground;
 using Static.EntityFrameworkCore.Repository.Guid;
 using Static.MediatR.Command;
 using Static.Results;
+using Static.Application.Common.Notifications.Delivery;
+using Static.Domain.Enums;
 
 namespace Static.Application.EndUser.Playground.Commands;
 
@@ -31,7 +33,8 @@ public sealed class AnswerQuizQuestionCommandValidator : AbstractValidator<Answe
 internal sealed class AnswerQuizQuestionCommandHandler(
     ICurrentUserService currentUser,
     IGenericRepository<QuizQuestion> questionRepo,
-    IGenericRepository<LessonProgress> progressRepo)
+    IGenericRepository<LessonProgress> progressRepo,
+    INotificationPublisher notifications)
     : ICommandHandler<AnswerQuizQuestionCommand, QuizAnswerResultDto>
 {
     public async Task<Result<QuizAnswerResultDto>> Handle(
@@ -55,10 +58,49 @@ internal sealed class AnswerQuizQuestionCommandHandler(
         LessonProgressState.SetAnswers(progress, answers);
         LessonProgressState.MarkChanged(progressRepo, progress);
 
+        var isCorrect = request.SelectedOptionIndex == question.CorrectOptionIndex;
+
+        // Only worth checking the whole quiz when this answer was itself right.
+        if (isCorrect)
+            await NotifyIfQuizPassedAsync(question.LessonId, answers, cancellationToken);
+
         return Result<QuizAnswerResultDto>.From(new QuizAnswerResultDto(
             question.Id,
-            request.SelectedOptionIndex == question.CorrectOptionIndex,
+            isCorrect,
             question.CorrectOptionIndex,
             question.Explanation));
+    }
+
+    /// <summary>
+    /// Notifies once the user has every question in the lesson right.
+    /// <para>
+    /// Re-answering an already-complete quiz would notify again; the quiz can also be
+    /// reset. Treated as acceptable — the alternative is another stored flag, and a
+    /// duplicate "well done" is cheap compared with the complexity.
+    /// </para>
+    /// </summary>
+    private async Task NotifyIfQuizPassedAsync(
+        Guid lessonId, Dictionary<Guid, int> answers, CancellationToken ct)
+    {
+        var questions = await questionRepo.GetAllNoTracking()
+            .Where(q => q.LessonId == lessonId)
+            .Select(q => new { q.Id, q.CorrectOptionIndex, LessonTitle = q.Lesson.Title })
+            .ToListAsync(ct);
+
+        if (questions.Count == 0) return;
+
+        var allCorrect = questions.All(q =>
+            answers.TryGetValue(q.Id, out var chosen) && chosen == q.CorrectOptionIndex);
+
+        if (!allCorrect) return;
+
+        await notifications.PublishAsync(
+            NotificationMessage.For(
+                currentUser.UserId,
+                NotificationType.QuizPassed,
+                $"Quiz passed: {questions[0].LessonTitle}",
+                "You answered every question correctly.",
+                link: "/playground"),
+            ct);
     }
 }

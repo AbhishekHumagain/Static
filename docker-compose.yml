@@ -97,7 +97,50 @@ services:
       start_period: 20s
 
   # ════════════════════════════════════════════════════════════
-  # 5. Static.API — all config comes from .env
+  # 5. Kafka — carries notification delivery
+  #    KRaft mode, so no Zookeeper. Single broker: replication is 1
+  #    everywhere, which is correct for one node and wrong for more.
+  #    Reachable inside Docker as kafka:9092.
+  # ════════════════════════════════════════════════════════════
+  kafka:
+    image: apache/kafka:3.9.0
+    container_name: kafka
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      # Empty host rather than 0.0.0.0: Kafka still binds every interface, but it
+      # refuses to derive the controller's advertised address from the 0.0.0.0
+      # meta-address, and the controller listener may not appear in
+      # advertised.listeners to override it.
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      # Advertised as the service name: this is what clients are told to connect
+      # to, so it must be resolvable from the other containers, not from the host.
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      # All 1 because there is one broker; anything higher leaves internal topics
+      # under-replicated and the broker refusing to serve them.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      # No point delaying rebalance for other members that will never join.
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      CLUSTER_ID: "1-nstTkCSbulNXQxMt8T6g"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+
+  # ════════════════════════════════════════════════════════════
+  # 6. Static.API — all config comes from .env
   #    Swagger  →  http://localhost:5200/swagger
   # ════════════════════════════════════════════════════════════
   static-api:
@@ -113,12 +156,16 @@ services:
         condition: service_healthy
       plantuml-server:
         condition: service_healthy
+      kafka:
+        condition: service_healthy
     env_file: .env
     environment:
       # Inside Docker, reach Keycloak via the service name, not localhost
       Keycloak__BaseUrl: http://keycloak:8080
       # PlantUML server — internal Docker network name
       PlantUml__BaseUrl: http://plantuml-server:8080
+      # Notification transport. Leave empty to fall back to the in-process queue.
+      Kafka__BootstrapServers: kafka:9092
       # Listen on the same port that is published below (the shared .env says 8080)
       Kestrel__Endpoints__http__Url: http://0.0.0.0:5200
     ports:
@@ -127,3 +174,4 @@ services:
 volumes:
   keycloak_db_data:
   static_api_db_data:
+  kafka_data:

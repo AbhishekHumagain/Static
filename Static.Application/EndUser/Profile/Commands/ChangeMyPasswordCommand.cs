@@ -4,6 +4,8 @@ using Static.Application.Common.CurrentUserService;
 using Static.Identity.Services;
 using Static.MediatR.Command;
 using Static.Results;
+using Static.Application.Common.Notifications.Delivery;
+using Static.Domain.Enums;
 
 namespace Static.Application.EndUser.Profile.Commands;
 
@@ -37,7 +39,8 @@ public sealed class ChangeMyPasswordCommandValidator : AbstractValidator<ChangeM
 internal sealed class ChangeMyPasswordCommandHandler(
     ICurrentUserService currentUser,
     IKeycloakService keycloak,
-    IKeycloakAdminService identity) : ICommandHandler<ChangeMyPasswordCommand>
+    IKeycloakAdminService identity,
+    INotificationPublisher notifications) : ICommandHandler<ChangeMyPasswordCommand>
 {
     public async Task<Result> Handle(
         ChangeMyPasswordCommand request, CancellationToken cancellationToken)
@@ -77,6 +80,18 @@ internal sealed class ChangeMyPasswordCommandHandler(
         {
             return ProfileErrors.IdentityProviderUnavailable;
         }
+
+        // Raised after the change succeeded, so it can never report one that did not
+        // happen. NotificationType.PasswordChanged is a security notice, so it is emailed
+        // regardless of the user's notification preferences.
+        await notifications.PublishAsync(
+            NotificationMessage.For(
+                userId,
+                NotificationType.PasswordChanged,
+                "Your password was changed",
+                "If this wasn't you, reset your password now and tell your administrator.",
+                link: "/profile"),
+            cancellationToken);
 
         return Result.Success();
     }

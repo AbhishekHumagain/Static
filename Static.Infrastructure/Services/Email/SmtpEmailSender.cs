@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Mail;
+using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Static.Application.Common.Email;
@@ -46,17 +47,18 @@ internal sealed class SmtpEmailSender(
             using var mail = new MailMessage
             {
                 From = new MailAddress(_opt.ResolvedFromAddress, _opt.FromName),
-                Subject = message.Subject,
-                Body = message.TextBody,
-                IsBodyHtml = false
+                Subject = message.Subject
             };
             mail.To.Add(message.To);
 
-            // Both parts are attached so clients that prefer plain text still show the link.
-            mail.AlternateViews.Add(
-                AlternateView.CreateAlternateViewFromString(message.TextBody, null, "text/plain"));
-            mail.AlternateViews.Add(
-                AlternateView.CreateAlternateViewFromString(message.HtmlBody, null, "text/html"));
+            // Both parts are attached as alternatives, so a client that prefers plain text
+            // still shows the link. Body is deliberately left unset: setting it as well
+            // emits a second text/plain part — and that one is us-ascii, so non-ASCII
+            // names would be mangled in whichever copy the client happened to pick.
+            mail.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(
+                message.TextBody, Encoding.UTF8, "text/plain"));
+            mail.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(
+                message.HtmlBody, Encoding.UTF8, "text/html"));
 
             await client.SendMailAsync(mail, ct);
 
