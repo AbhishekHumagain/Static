@@ -140,6 +140,25 @@ public static class ServiceCollectionExtensions
 
                     options.Events = new JwtBearerEvents
                     {
+                        // A browser cannot set an Authorization header on a WebSocket
+                        // handshake, so SignalR sends the token as a query parameter
+                        // instead. Accepted only for hub paths: allowing it everywhere
+                        // would put access tokens into URLs, where they end up in proxy
+                        // logs and browser history.
+                        OnMessageReceived = context =>
+                        {
+                            var path = context.HttpContext.Request.Path;
+
+                            if (path.StartsWithSegments("/hubs", StringComparison.OrdinalIgnoreCase))
+                            {
+                                var token = context.Request.Query["access_token"].ToString();
+                                if (!string.IsNullOrWhiteSpace(token))
+                                    context.Token = token;
+                            }
+
+                            return Task.CompletedTask;
+                        },
+
                         OnTokenValidated = context =>
                         {
                             MapKeycloakRoles(context, clientId);
