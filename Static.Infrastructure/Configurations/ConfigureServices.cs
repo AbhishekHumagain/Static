@@ -31,6 +31,8 @@ using Static.Infrastructure.Services.Cache;
 using Static.Infrastructure.Services.Email;
 using Static.Application.Common.Email;
 using Static.Application.Common.Invitations;
+using Static.Application.Common.Notifications.Delivery;
+using Static.Infrastructure.Services.Notifications;
 using Static.Infrastructure.Services.CloudFlareService;
 using Static.Infrastructure.Services.RabbitMqService;
 using Static.Infrastructure.Services.CodeExecution;
@@ -128,6 +130,31 @@ public static class ConfigureServices
         #region Injected Services
 
         #region Scoped
+
+        #region Notifications
+
+        services.Configure<KafkaOptions>(configuration.GetSection(KafkaOptions.Section));
+        services.AddNotificationDispatch();
+
+        // Transport is chosen from configuration, not from the environment: the
+        // in-process queue must never quietly stand in where a broker is expected, and
+        // Kafka must never be attempted where none is running.
+        if (!string.IsNullOrWhiteSpace(configuration[$"{KafkaOptions.Section}:BootstrapServers"]))
+        {
+            // Singleton: the Kafka producer is thread-safe and owns connection pooling
+            // and batching, so one instance serves the whole process.
+            services.AddSingleton<INotificationPublisher, KafkaNotificationPublisher>();
+            services.AddHostedService<KafkaNotificationConsumer>();
+        }
+        else
+        {
+            services.AddSingleton<InProcessNotificationPublisher>();
+            services.AddSingleton<INotificationPublisher>(sp =>
+                sp.GetRequiredService<InProcessNotificationPublisher>());
+            services.AddHostedService<InProcessNotificationWorker>();
+        }
+
+        #endregion
 
         #region Teacher invitations and email
 
