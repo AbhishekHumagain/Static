@@ -5,6 +5,7 @@ using Static.Domain.Enums;
 using Static.EntityFrameworkCore.Repository.Guid;
 using Static.MediatR.Command;
 using Static.Results;
+using Static.Application.Common.Notifications.Delivery;
 
 namespace Static.Application.EndUser.Playground.Progress;
 
@@ -19,24 +20,47 @@ public sealed record MarkStepVisitedCommand(
 internal sealed class MarkStepVisitedCommandHandler(
     ICurrentUserService currentUser,
     IGenericRepository<Lesson> lessonRepo,
-    IGenericRepository<LessonProgress> progressRepo)
+    IGenericRepository<LessonProgress> progressRepo,
+    INotificationPublisher notifications)
     : ICommandHandler<MarkStepVisitedCommand>
 {
+    private static readonly int StepCount = Enum.GetValues<LessonStep>().Length;
+
     public async Task<Result> Handle(MarkStepVisitedCommand request, CancellationToken cancellationToken)
     {
-        var exists = await lessonRepo.AnyAsync(
-            l => l.Id == request.LessonId && (request.IncludeUnpublished || l.IsPublished), cancellationToken);
-        if (!exists)
+        var lesson = await lessonRepo.GetAllNoTracking()
+            .Where(l => l.Id == request.LessonId && (request.IncludeUnpublished || l.IsPublished))
+            .Select(l => new { l.Id, l.Title })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (lesson is null)
             return PlaygroundErrors.LessonNotFound;
 
         var progress = await LessonProgressState.GetOrCreateAsync(
             progressRepo, currentUser.UserId, request.LessonId, cancellationToken);
 
-        var visited = LessonProgressState.Visited(progress);
-        if (visited.Add(request.Step.ToString()))
+        var visited       = LessonProgressState.Visited(progress);
+        var wasComplete   = visited.Count >= StepCount;
+        var newlyVisited  = visited.Add(request.Step.ToString());
+
+        if (newlyVisited)
         {
             LessonProgressState.SetVisited(progress, visited);
             LessonProgressState.MarkChanged(progressRepo, progress);
+        }
+
+        // Fires once, on the step that completes the set. `wasComplete` guards against
+        // re-notifying when an already-finished lesson is revisited.
+        if (!wasComplete && visited.Count >= StepCount)
+        {
+            await notifications.PublishAsync(
+                NotificationMessage.For(
+                    currentUser.UserId,
+                    NotificationType.LessonCompleted,
+                    $"Lesson complete: {lesson.Title}",
+                    "You've worked through every step. Nice going.",
+                    link: "/playground"),
+                cancellationToken);
         }
 
         return Result.Success();

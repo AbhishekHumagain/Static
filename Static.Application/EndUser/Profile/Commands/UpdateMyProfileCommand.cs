@@ -6,6 +6,8 @@ using Static.Helper.Constants.EnumCollections;
 using Static.Identity.Services;
 using Static.MediatR.Command;
 using Static.Results;
+using Static.Application.Common.Notifications.Delivery;
+using Static.Domain.Enums;
 
 namespace Static.Application.EndUser.Profile.Commands;
 
@@ -39,7 +41,8 @@ public sealed class UpdateMyProfileCommandValidator : AbstractValidator<UpdateMy
 internal sealed class UpdateMyProfileCommandHandler(
     ICurrentUserService currentUser,
     IGenericRepository<User> userRepo,
-    IKeycloakAdminService identity) : ICommandHandler<UpdateMyProfileCommand, ProfileDto>
+    IKeycloakAdminService identity,
+    INotificationPublisher notifications) : ICommandHandler<UpdateMyProfileCommand, ProfileDto>
 {
     public async Task<Result<ProfileDto>> Handle(
         UpdateMyProfileCommand request, CancellationToken cancellationToken)
@@ -91,6 +94,15 @@ internal sealed class UpdateMyProfileCommandHandler(
             ApplyTo(user);
             userRepo.Update(user);
         }
+
+        await notifications.PublishAsync(
+            NotificationMessage.For(
+                userId,
+                NotificationType.ProfileUpdated,
+                "Your profile was updated",
+                $"Your details were changed to {fullName}.",
+                link: "/profile"),
+            cancellationToken);
 
         return Result<ProfileDto>.From(ProfileDto.From(user, currentUser.Username() ?? string.Empty));
 
