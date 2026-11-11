@@ -9,6 +9,7 @@ using Static.Helper.Constants.EnumCollections;
 using Static.Identity.Services;
 using Static.MediatR.Command;
 using Static.Results;
+using Static.Application.Common.Notifications.Delivery;
 
 namespace Static.Application.EndUser.Invitations.Commands;
 
@@ -50,6 +51,7 @@ internal sealed class AcceptTeacherInvitationCommandHandler(
     IGenericRepository<User> userRepo,
     IKeycloakAdminService identity,
     IInvitationTokenService tokens,
+    INotificationPublisher notifications,
     IDateTimeProvider clock) : ICommandHandler<AcceptTeacherInvitationCommand, string>
 {
     private const string TeacherRole = nameof(StaticRole.Teacher);
@@ -109,6 +111,21 @@ internal sealed class AcceptTeacherInvitationCommandHandler(
         invitation.AcceptedAt     = now;
         invitation.AcceptedUserId = Guid.Parse(userId);
         invitationRepo.Update(invitation);
+
+        // Tell the administrator who issued it. CreatorUserId is null only for an
+        // invitation created outside a request context, so the notification is skipped
+        // rather than guessed at.
+        if (invitation.CreatorUserId is { } invitedBy)
+        {
+            await notifications.PublishAsync(
+                NotificationMessage.For(
+                    invitedBy,
+                    NotificationType.InvitationAccepted,
+                    $"{firstName} {lastName} accepted your invitation",
+                    $"{invitation.Email} now has a teacher account.",
+                    link: "/admin/invitations"),
+                cancellationToken);
+        }
 
         return Result<string>.From(userId);
     }

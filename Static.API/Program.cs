@@ -14,6 +14,9 @@ using System.Globalization;
 using System.Text.Json.Serialization;
 using RouteDataRequestCultureProvider =
     Static.Infrastructure.Common.LocalizationExtensions.RouteDataRequestCultureProvider;
+using Static.API.Hubs;
+using Static.API.Services;
+using Static.Application.Common.Notifications.Delivery;
 
 var builder = WebApplication.CreateBuilder(args);
 var isProduction = builder.Environment.IsProduction();
@@ -78,6 +81,11 @@ builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration, isProduction);
 
 builder.Services.AddWebUiServices(builder.Configuration);
+
+// Realtime notifications. SignalR's server side is part of the shared framework, so
+// this adds no package. The hub itself is authenticated; see NotificationHub.
+builder.Services.AddSignalR();
+builder.Services.AddScoped<IRealtimeNotifier, SignalRRealtimeNotifier>();
 
 builder.Services.AddEndpointsApiExplorer();
 
@@ -153,5 +161,9 @@ var localizeOptions = ((IApplicationBuilder)app).ApplicationServices.GetService<
 app.UseRequestLocalization(localizeOptions.Value);
 
 app.MapControllers();
+
+// Must sit behind the same authentication as the controllers — the hub carries a user's
+// notifications and is addressed per user.
+app.MapHub<NotificationHub>("/hubs/notifications");
 
 app.Run();
