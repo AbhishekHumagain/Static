@@ -32,12 +32,17 @@ internal sealed class GetRecentActivitiesQueryHandler(
         // Fetch enough from each source to satisfy the requested page once merged.
         var window = page * size;
 
-        var streams = await Task.WhenAll(
-            ContentStreamAsync(lessonRepo, "Playground", l => l.Title, window, cancellationToken),
-            ContentStreamAsync(umlRepo, "Uml", d => d.Title, window, cancellationToken),
-            ContentStreamAsync(srsRepo, "Srs", d => d.Title, window, cancellationToken),
-            ContentStreamAsync(wbsRepo, "Wbs", d => d.Title, window, cancellationToken),
-            LoginStreamAsync(window, cancellationToken));
+        // One after another, not Task.WhenAll: the repositories share a single scoped
+        // DbContext, which allows only one operation at a time. Running them together
+        // failed intermittently and left the feed empty.
+        List<ActivityItemDto>[] streams =
+        [
+            await ContentStreamAsync(lessonRepo, "Playground", l => l.Title, window, cancellationToken),
+            await ContentStreamAsync(umlRepo, "Uml", d => d.Title, window, cancellationToken),
+            await ContentStreamAsync(srsRepo, "Srs", d => d.Title, window, cancellationToken),
+            await ContentStreamAsync(wbsRepo, "Wbs", d => d.Title, window, cancellationToken),
+            await LoginStreamAsync(window, cancellationToken),
+        ];
 
         var merged = streams
             .SelectMany(s => s)
