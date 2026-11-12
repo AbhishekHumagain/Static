@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Static.API.Controllers.Helper;
+using Static.Application.Backoffice.Playground.Analytics;
 using Static.Application.Backoffice.Playground.Commands;
 using Static.Application.EndUser.Playground.Queries;
 using Static.Domain.Enums;
@@ -17,6 +18,25 @@ namespace Static.API.Controllers.Backoffice.Playground;
 [Authorize(Roles = "Teacher,SuperAdmin")]
 public sealed class PlaygroundAdminController : ApiControllerBase
 {
+    // ── Analytics ─────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// How students are progressing: learners, lessons started and completed, and quiz
+    /// accuracy, overall and per lesson. Progress saved by teachers and admins is left out.
+    /// Accessible by: Teacher, SuperAdmin.
+    /// </summary>
+    [HttpGet("analytics")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetAnalytics(CancellationToken ct)
+    {
+        var result = await Mediator.Send(new GetPlaygroundAnalyticsQuery(), ct);
+        return result.Match<IActionResult>(
+            analytics => Ok(analytics),
+            error     => Problem(detail: error.Message, statusCode: (int)error.Code));
+    }
+
     // ── Lessons ───────────────────────────────────────────────────────────────
 
     /// <summary>

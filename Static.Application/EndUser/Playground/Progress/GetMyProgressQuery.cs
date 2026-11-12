@@ -17,8 +17,6 @@ internal sealed class GetMyProgressQueryHandler(
     IGenericRepository<QuizQuestion> questionRepo)
     : IQueryHandler<GetMyProgressQuery, List<LessonProgressDto>>
 {
-    private static readonly int StepCount = Enum.GetValues<LessonStep>().Length;
-
     public async Task<Result<List<LessonProgressDto>>> Handle(
         GetMyProgressQuery request, CancellationToken cancellationToken)
     {
@@ -48,10 +46,7 @@ internal sealed class GetMyProgressQueryHandler(
                     q.Id, answers[q.Id], answers[q.Id] == q.CorrectOptionIndex, q.CorrectOptionIndex, q.Explanation))
                 .ToList();
 
-            // A lesson without a quiz counts as done once its Quiz step has been opened.
-            var quizDone = lessonQs.Count == 0
-                ? visited.Contains(nameof(LessonStep.Quiz))
-                : graded.Count == lessonQs.Count;
+            var quizDone = LessonProgressState.IsQuizDone(visited, lessonQs.Count, graded.Count);
 
             return new LessonProgressDto(
                 row.LessonId,
@@ -59,7 +54,7 @@ internal sealed class GetMyProgressQueryHandler(
                 graded,
                 LessonProgressState.ChallengesPassed(row).ToList(),
                 quizDone,
-                visited.Count >= StepCount && quizDone);
+                LessonProgressState.IsComplete(visited, quizDone));
         }).ToList();
 
         return Result<List<LessonProgressDto>>.From(result);
