@@ -26,6 +26,21 @@ internal static class LessonProgressState
     public static HashSet<Guid> ChallengesPassed(LessonProgress p) =>
         PlaygroundJson.ParseList<Guid>(p.ChallengesPassed).ToHashSet();
 
+    private static readonly int StepCount = Enum.GetValues<LessonStep>().Length;
+
+    /// <summary>
+    /// Whether the quiz is finished: every question that still exists has an answer.
+    /// A lesson without a quiz counts as done once its Quiz step has been opened.
+    /// </summary>
+    public static bool IsQuizDone(HashSet<string> visited, int questionCount, int answeredCount) =>
+        questionCount == 0
+            ? visited.Contains(nameof(LessonStep.Quiz))
+            : answeredCount == questionCount;
+
+    /// <summary>A lesson is complete once every step has been opened and its quiz is finished.</summary>
+    public static bool IsComplete(HashSet<string> visited, bool quizDone) =>
+        visited.Count >= StepCount && quizDone;
+
     public static void SetVisited(LessonProgress p, IEnumerable<string> steps) =>
         p.VisitedSteps = PlaygroundJson.Serialize(steps.OrderBy(s => Enum.Parse<LessonStep>(s)).ToList());
 
