@@ -22,6 +22,13 @@ public interface IKeycloakAdminService
     /// <summary>Returns a raw list of all users in the realm.</summary>
     Task<IReadOnlyList<Dictionary<string, object>>> GetUsersAsync(CancellationToken ct = default);
 
+    /// <summary>
+    /// Finds users whose username, first name, last name or email contains
+    /// <paramref name="term"/> (case-insensitive), returning at most <paramref name="max"/>.
+    /// </summary>
+    Task<IReadOnlyList<KeycloakUserSummary>> SearchUsersAsync(
+        string term, int max, CancellationToken ct = default);
+
     /// <summary>Permanently deletes a user by their Keycloak user ID.</summary>
     Task DeleteUserAsync(string userId, CancellationToken ct = default);
 
@@ -50,3 +57,11 @@ public interface IKeycloakAdminService
     /// <summary>Replaces a user's password. The caller must have verified their identity first.</summary>
     Task SetPasswordAsync(string userId, string newPassword, CancellationToken ct = default);
 }
+
+/// <summary>The identifying fields of a realm user, as returned by a user search.</summary>
+public sealed record KeycloakUserSummary(
+    Guid Id,
+    string Username,
+    string? Email,
+    string? FirstName,
+    string? LastName);

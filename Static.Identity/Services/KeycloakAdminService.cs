@@ -61,6 +61,41 @@ internal sealed class KeycloakAdminService(
         return JsonSerializer.Deserialize<List<Dictionary<string, object>>>(json) ?? [];
     }
 
+    public async Task<IReadOnlyList<KeycloakUserSummary>> SearchUsersAsync(
+        string term, int max, CancellationToken ct = default)
+    {
+        var token = await GetAdminTokenAsync(ct);
+        // Keycloak's `search` covers username, first name, last name and email, but matches
+        // from the start of the value unless each word is wrapped in asterisks.
+        var words   = term.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var pattern = string.Join(' ', words.Select(word => $"*{word.Trim('*')}*"));
+        var url = $"{UsersEndpoint}?search={Uri.EscapeDataString(pattern)}&max={max}&briefRepresentation=true";
+        using var req = BuildGet(url, token);
+        var res = await httpClient.SendAsync(req, ct);
+        res.EnsureSuccessStatusCode();
+
+        using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
+        var users = new List<KeycloakUserSummary>();
+        foreach (var user in doc.RootElement.EnumerateArray())
+        {
+            if (!user.TryGetProperty("id", out var id) || !Guid.TryParse(id.GetString(), out var userId))
+                continue;
+
+            users.Add(new KeycloakUserSummary(
+                userId,
+                Text(user, "username") ?? string.Empty,
+                Text(user, "email"),
+                Text(user, "firstName"),
+                Text(user, "lastName")));
+        }
+        return users;
+
+        static string? Text(JsonElement user, string name) =>
+            user.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+                ? value.GetString()
+                : null;
+    }
+
     public async Task DeleteUserAsync(string userId, CancellationToken ct = default)
     {
         var token = await GetAdminTokenAsync(ct);
