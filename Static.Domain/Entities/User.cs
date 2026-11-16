@@ -22,6 +22,11 @@ public class User : BaseAuditableEntity
     public StaticConstants.UserMode UserMode { get; set; } = StaticConstants.UserMode.FullVersion;
     public bool ForcePasswordUpdate { get; set; }
     public bool IsEmailConfirmed { get; set; }
-    public bool IsPushNotificationEnabled {  get; set; }
-    public bool IsEmailNotificationEnabled {  get; set; }
+    /// <summary>
+    /// Both notification channels are on until the user turns one off in their profile.
+    /// Off-by-default left every account without live updates or email, since nobody
+    /// had been asked to opt in.
+    /// </summary>
+    public bool IsPushNotificationEnabled { get; set; } = true;
+    public bool IsEmailNotificationEnabled { get; set; } = true;
 }
