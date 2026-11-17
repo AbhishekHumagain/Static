@@ -10,15 +10,20 @@ namespace Static.API.Controllers.EndUser.Playground;
 
 /// <summary>
 /// Code Playground — browse OOP, SOLID, and Design Pattern lessons and run Python code in a sandbox.
-/// Accessible to Students and Teachers.
+/// Accessible to Students, Teachers and SuperAdmins.
+/// <para>
+/// Administrators are included because they open lessons too — to review one, or to try
+/// it the way a student would. Leaving them out made every learner action (progress,
+/// running code, quizzes) fail with 403 inside a lesson they could otherwise read.
+/// </para>
 /// </summary>
 [Route("api/playground")]
-[Authorize(Roles = "Student,Teacher")]
+[Authorize(Roles = "Student,Teacher,SuperAdmin")]
 public sealed class PlaygroundController : ApiControllerBase
 {
     /// <summary>
     /// Get all published lessons, optionally filtered by category.
-    /// Accessible by: Student, Teacher.
+    /// Accessible by: Student, Teacher, SuperAdmin.
     /// </summary>
     /// <param name="category">OOP, SOLID or DesignPatterns (or 1 / 2 / 3); omit for all</param>
     [HttpGet("lessons")]
@@ -39,7 +44,7 @@ public sealed class PlaygroundController : ApiControllerBase
     /// Get a single published lesson with everything needed for its five learning steps:
     /// content blocks (Concept / Visualize), code examples with walkthrough steps,
     /// "Try It" challenges and quiz questions. Challenge solutions and quiz answers are omitted.
-    /// Accessible by: Student, Teacher.
+    /// Accessible by: Student, Teacher, SuperAdmin.
     /// </summary>
     [HttpGet("lessons/{lessonId:guid}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -78,7 +83,7 @@ public sealed class PlaygroundController : ApiControllerBase
 
     /// <summary>
     /// Grade "Try It" code against the challenge's test cases. Nothing is saved.
-    /// Accessible by: Student, Teacher.
+    /// Accessible by: Student, Teacher, SuperAdmin.
     /// </summary>
     [HttpPost("challenges/{challengeId:guid}/run")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -92,7 +97,7 @@ public sealed class PlaygroundController : ApiControllerBase
         CancellationToken ct)
     {
         var result = await Mediator.Send(
-            new GradeChallengeCommand(challengeId, request.Code, IncludeUnpublished: IsTeacher), ct);
+            new GradeChallengeCommand(challengeId, request.Code, IncludeUnpublished: IsStaff), ct);
         return result.Match<IActionResult>(
             run   => Ok(run),
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
@@ -100,7 +105,7 @@ public sealed class PlaygroundController : ApiControllerBase
 
     /// <summary>
     /// Reveal the reference solution of a challenge.
-    /// Accessible by: Student, Teacher.
+    /// Accessible by: Student, Teacher, SuperAdmin.
     /// </summary>
     [HttpGet("challenges/{challengeId:guid}/solution")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -110,7 +115,7 @@ public sealed class PlaygroundController : ApiControllerBase
     public async Task<IActionResult> GetChallengeSolution(Guid challengeId, CancellationToken ct)
     {
         var result = await Mediator.Send(
-            new GetChallengeSolutionQuery(challengeId, IncludeUnpublished: IsTeacher), ct);
+            new GetChallengeSolutionQuery(challengeId, IncludeUnpublished: IsStaff), ct);
         return result.Match<IActionResult>(
             solution => Ok(solution),
             error    => Problem(detail: error.Message, statusCode: (int)error.Code));
@@ -119,7 +124,7 @@ public sealed class PlaygroundController : ApiControllerBase
     /// <summary>
     /// Answer a quiz question. The answer is saved to the user's progress; the response says
     /// whether it was correct and reveals the correct option and the explanation.
-    /// Accessible by: Student, Teacher.
+    /// Accessible by: Student, Teacher, SuperAdmin.
     /// </summary>
     [HttpPost("quiz/{questionId:guid}/answer")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -133,7 +138,7 @@ public sealed class PlaygroundController : ApiControllerBase
         CancellationToken ct)
     {
         var result = await Mediator.Send(
-            new AnswerQuizQuestionCommand(questionId, request.SelectedOptionIndex, IncludeUnpublished: IsTeacher), ct);
+            new AnswerQuizQuestionCommand(questionId, request.SelectedOptionIndex, IncludeUnpublished: IsStaff), ct);
         return result.Match<IActionResult>(
             answer => Ok(answer),
             error  => Problem(detail: error.Message, statusCode: (int)error.Code));
@@ -144,7 +149,7 @@ public sealed class PlaygroundController : ApiControllerBase
     /// <summary>
     /// The signed-in user's progress for the lessons they've started, optionally in one category:
     /// steps visited, saved quiz answers, challenges passed and whether each lesson is complete.
-    /// Accessible by: Student, Teacher.
+    /// Accessible by: Student, Teacher, SuperAdmin.
     /// </summary>
     [HttpGet("progress")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -160,7 +165,7 @@ public sealed class PlaygroundController : ApiControllerBase
 
     /// <summary>
     /// Record that the signed-in user opened a step (Concept, Visualize, Walkthrough, TryIt, Quiz).
-    /// Accessible by: Student, Teacher.
+    /// Accessible by: Student, Teacher, SuperAdmin.
     /// </summary>
     [HttpPost("progress/{lessonId:guid}/steps/{step}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -170,7 +175,7 @@ public sealed class PlaygroundController : ApiControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> MarkStepVisited(Guid lessonId, LessonStep step, CancellationToken ct)
     {
-        var result = await Mediator.Send(new MarkStepVisitedCommand(lessonId, step, IncludeUnpublished: IsTeacher), ct);
+        var result = await Mediator.Send(new MarkStepVisitedCommand(lessonId, step, IncludeUnpublished: IsStaff), ct);
         return result.Match<IActionResult>(
             ()    => NoContent(),
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
@@ -178,7 +183,7 @@ public sealed class PlaygroundController : ApiControllerBase
 
     /// <summary>
     /// Clear the signed-in user's quiz answers for a lesson so they can retake it.
-    /// Accessible by: Student, Teacher.
+    /// Accessible by: Student, Teacher, SuperAdmin.
     /// </summary>
     [HttpDelete("progress/{lessonId:guid}/quiz")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -192,8 +197,8 @@ public sealed class PlaygroundController : ApiControllerBase
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
     }
 
-    /// <summary>Teachers may preview and test draft (unpublished) lessons.</summary>
-    private bool IsTeacher => User.IsInRole("Teacher");
+    /// <summary>Teachers and administrators may preview and test draft (unpublished) lessons.</summary>
+    private bool IsStaff => User.IsInRole("Teacher") || User.IsInRole("SuperAdmin");
 }
 
 /// <summary>Code execution request payload.</summary>
