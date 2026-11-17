@@ -1,5 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Static.Application.Common.CurrentUserService;
+using Static.Application.Common.Notifications.Delivery;
+using Static.Domain.Entities;
+using Static.Domain.Enums;
 using Static.Domain.Entities.Srs;
 using Static.EntityFrameworkCore.Repository.Guid;
 using Static.MediatR.Command;
@@ -16,7 +19,9 @@ public sealed record SetSrsDocumentVisibilityCommand(Guid Id, bool IsPublished) 
 
 internal sealed class SetSrsDocumentVisibilityCommandHandler(
     ICurrentUserService currentUser,
-    IGenericRepository<SrsDocument> documentRepo)
+    IGenericRepository<SrsDocument> documentRepo,
+    IGenericRepository<User> userRepo,
+    INotificationPublisher notifications)
     : ICommandHandler<SetSrsDocumentVisibilityCommand>
 {
     public async Task<Result> Handle(
@@ -42,8 +47,21 @@ internal sealed class SetSrsDocumentVisibilityCommandHandler(
             doc.IsTeacherContent = true;
         }
 
+        var wasPublished = doc.IsPublished;
+
         doc.IsPublished = request.IsPublished;
         documentRepo.Update(doc);
+
+        // Only on the transition into published: a repeated "publish" for something that
+        // already is must not notify every student again.
+        if (!wasPublished && request.IsPublished)
+            await notifications.PublishToStudentsAsync(
+                userRepo,
+                NotificationType.DocumentPublished,
+                $"New SRS document: {doc.Title}",
+                "Your teacher shared a requirements document with you.",
+                link: $"/sdlc/srs?doc={doc.Id}",
+                cancellationToken);
 
         return Result.Success();
     }
