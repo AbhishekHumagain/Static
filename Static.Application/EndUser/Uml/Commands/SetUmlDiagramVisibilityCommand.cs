@@ -9,8 +9,8 @@ namespace Static.Application.EndUser.Uml.Commands;
 
 /// <summary>
 /// Toggles the published state of a UML diagram.
-/// Only the owner can call this, and only when the diagram was created by a teacher.
-/// Students' diagrams can never be published (IsTeacherContent = false).
+/// Only the owner can call this, and only a teacher or administrator: a student's
+/// diagram can never be published. Publishing marks the diagram as staff content.
 /// </summary>
 public sealed record SetUmlDiagramVisibilityCommand(Guid Id, bool IsPublished) : ICommand;
 
@@ -31,8 +31,16 @@ internal sealed class SetUmlDiagramVisibilityCommandHandler(
         if (diagram is null || diagram.OwnerId != userId)
             return UmlErrors.DiagramNotFound; // 404 — don't leak existence
 
+        // Whether the caller may publish is their role now, not only the flag stored
+        // when the document was created: documents created while the role lookup read
+        // just the first role claim were all saved as non-staff content.
         if (!diagram.IsTeacherContent)
-            return UmlErrors.Forbidden; // only teacher content can be published
+        {
+            if (!currentUser.IsStaff)
+                return UmlErrors.Forbidden; // students' work can never be published
+
+            diagram.IsTeacherContent = true;
+        }
 
         diagram.IsPublished = request.IsPublished;
         diagramRepo.Update(diagram);
