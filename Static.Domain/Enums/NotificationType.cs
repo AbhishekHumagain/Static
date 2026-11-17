@@ -43,7 +43,14 @@ public enum NotificationType
     PasswordChanged = 30,
 
     /// <summary>The recipient's profile details were changed.</summary>
-    ProfileUpdated = 31
+    ProfileUpdated = 31,
+
+    // ── Moderation ───────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// An administrator unpublished or removed something the recipient created.
+    /// </summary>
+    ContentModerated = 40
 }
 
 /// <summary>Which notification types ignore the recipient's email preference.</summary>

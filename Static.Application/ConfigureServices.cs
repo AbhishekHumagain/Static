@@ -1,5 +1,7 @@
 ﻿#define DISABLE_CACHING_BEHAVIOUR // Only for local testing (Comment to Enable)
 
+using Static.Application.Backoffice.Moderation;
+using Static.Application.Backoffice.Moderation.Commands;
 using System.Reflection;
 using FluentValidation;
 using Static.Application.Common.CurrentUserService;
@@ -50,6 +52,10 @@ public static class ConfigureServices
         services.AddCacheKeyGenerator();
 
         services.AddUserSyncService();
+
+        // Content moderation: one view over every feature's content, and the actions on it.
+        services.AddScoped<ModerationSources>();
+        services.AddScoped<ContentModerator>();
 
         return services;
     }
