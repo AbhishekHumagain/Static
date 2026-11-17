@@ -7,7 +7,6 @@ using Static.Results;
 using Static.Application.Common.Notifications.Delivery;
 using Static.Domain.Entities;
 using Static.Domain.Enums;
-using Static.Helper.Constants.EnumCollections;
 
 namespace Static.Application.Backoffice.Playground.Commands;
 
@@ -41,31 +40,14 @@ internal sealed class PublishLessonCommandHandler(
         // Only on the transition into published. Re-publishing an already-public lesson
         // must not notify everyone a second time.
         if (!wasPublished && request.IsPublished)
-            await NotifyStudentsAsync(lesson, cancellationToken);
-
-        return Result.Success();
-    }
-
-    /// <summary>
-    /// Fans the announcement out to every student, one message each so each recipient
-    /// keeps independent read state.
-    /// </summary>
-    private async Task NotifyStudentsAsync(Lesson lesson, CancellationToken ct)
-    {
-        var studentIds = await userRepo.GetAllNoTracking()
-            .Where(u => u.Role == StaticRole.Student)
-            .Select(u => u.Id)
-            .ToListAsync(ct);
-
-        if (studentIds.Count == 0) return;
-
-        await notifications.PublishManyAsync(
-            studentIds.Select(id => NotificationMessage.For(
-                id,
+            await notifications.PublishToStudentsAsync(
+                userRepo,
                 NotificationType.LessonPublished,
                 $"New lesson: {lesson.Title}",
                 $"A new {lesson.Category} lesson is ready for you.",
-                link: "/playground")),
-            ct);
+                link: "/playground",
+                cancellationToken);
+
+        return Result.Success();
     }
 }

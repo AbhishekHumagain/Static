@@ -20,6 +20,11 @@ public enum NotificationType
     /// <summary>A teacher published a lesson. Sent to students.</summary>
     LessonPublished = 1,
 
+    /// <summary>
+    /// A teacher published a UML diagram, SRS document or WBS document. Sent to students.
+    /// </summary>
+    DocumentPublished = 2,
+
     // ── Progress ─────────────────────────────────────────────────────────────
 
     /// <summary>The recipient finished every step of a lesson.</summary>
