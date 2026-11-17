@@ -20,6 +20,11 @@ public enum NotificationType
     /// <summary>A teacher published a lesson. Sent to students.</summary>
     LessonPublished = 1,
 
+    /// <summary>
+    /// A teacher published a UML diagram, SRS document or WBS document. Sent to students.
+    /// </summary>
+    DocumentPublished = 2,
+
     // ── Progress ─────────────────────────────────────────────────────────────
 
     /// <summary>The recipient finished every step of a lesson.</summary>
@@ -43,7 +48,14 @@ public enum NotificationType
     PasswordChanged = 30,
 
     /// <summary>The recipient's profile details were changed.</summary>
-    ProfileUpdated = 31
+    ProfileUpdated = 31,
+
+    // ── Moderation ───────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// An administrator unpublished or removed something the recipient created.
+    /// </summary>
+    ContentModerated = 40
 }
 
 /// <summary>Which notification types ignore the recipient's email preference.</summary>

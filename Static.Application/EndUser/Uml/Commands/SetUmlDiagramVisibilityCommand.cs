@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Static.Application.Common.CurrentUserService;
+using Static.Application.Common.Notifications.Delivery;
+using Static.Domain.Enums;
 using Static.Domain.Entities;
 using Static.EntityFrameworkCore.Repository.Guid;
 using Static.MediatR.Command;
@@ -16,7 +18,9 @@ public sealed record SetUmlDiagramVisibilityCommand(Guid Id, bool IsPublished) :
 
 internal sealed class SetUmlDiagramVisibilityCommandHandler(
     ICurrentUserService currentUser,
-    IGenericRepository<UmlDiagram> diagramRepo)
+    IGenericRepository<UmlDiagram> diagramRepo,
+    IGenericRepository<User> userRepo,
+    INotificationPublisher notifications)
     : ICommandHandler<SetUmlDiagramVisibilityCommand>
 {
     public async Task<Result> Handle(
@@ -42,8 +46,21 @@ internal sealed class SetUmlDiagramVisibilityCommandHandler(
             diagram.IsTeacherContent = true;
         }
 
+        var wasPublished = diagram.IsPublished;
+
         diagram.IsPublished = request.IsPublished;
         diagramRepo.Update(diagram);
+
+        // Only on the transition into published: a repeated "publish" for something that
+        // already is must not notify every student again.
+        if (!wasPublished && request.IsPublished)
+            await notifications.PublishToStudentsAsync(
+                userRepo,
+                NotificationType.DocumentPublished,
+                $"New UML diagram: {diagram.Title}",
+                "Your teacher shared a UML diagram with you.",
+                link: $"/sdlc/uml?doc={diagram.Id}",
+                cancellationToken);
 
         return Result.Success();
     }
