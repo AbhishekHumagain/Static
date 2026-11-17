@@ -95,6 +95,30 @@ public sealed class ModerationController : ApiBoControllerBase
     }
 
     /// <summary>
+    /// Makes a piece of content visible to students again, and tells its author. Only
+    /// content written by a teacher or an administrator can be published; a student's
+    /// document returns 409.
+    /// Accessible by: SuperAdmin.
+    /// </summary>
+    [HttpPatch("content/{feature}/{id:guid}/publish")]
+    [PermissionRole("moderate:content", StaticRole.SuperAdmin)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Publish(
+        ModerationFeature feature, Guid id, [FromBody] ModerationActionRequest request, CancellationToken ct)
+    {
+        var result = await Mediator.Send(new PublishContentCommand(feature, id, request.Reason), ct);
+
+        return result.Match<IActionResult>(
+            () => Ok(new { id, feature, isPublished = true }),
+            error => Problem(detail: error.Message, statusCode: (int)error.Code));
+    }
+
+    /// <summary>
     /// Deletes a piece of content, whoever owns it, and tells its author.
     /// Accessible by: SuperAdmin.
     /// </summary>

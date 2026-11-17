@@ -106,6 +106,9 @@ internal sealed class ModerationSources(
                 owner?.FullName,
                 owner?.Role.ToString(),
                 r.Row.IsPublished,
+                // Same rule the publish command enforces.
+                r.Feature == ModerationFeature.Playground
+                    || owner?.Role is StaticRole.Teacher or StaticRole.SuperAdmin,
                 r.Row.CreatedAt,
                 r.Row.UpdatedAt);
         }).ToList();

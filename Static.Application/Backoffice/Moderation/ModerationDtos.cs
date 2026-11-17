@@ -5,6 +5,10 @@ namespace Static.Application.Backoffice.Moderation;
 /// <param name="OwnerId">Who created it. Null for content that predates authorship tracking.</param>
 /// <param name="OwnerName">The author's name, when they have a local user record.</param>
 /// <param name="OwnerRole">Student, Teacher or SuperAdmin, when known.</param>
+/// <param name="CanPublish">
+/// False for a student's document: students' work is never shown to other students, so
+/// there is nothing an administrator could publish.
+/// </param>
 public sealed record ModeratedContentDto(
     Guid Id,
     ModerationFeature Feature,
@@ -14,6 +18,7 @@ public sealed record ModeratedContentDto(
     string? OwnerName,
     string? OwnerRole,
     bool IsPublished,
+    bool CanPublish,
     DateTime CreatedAt,
     DateTime UpdatedAt);
 
