@@ -20,7 +20,12 @@ internal static partial class ModerationText
 
         // Script and style bodies are not content; drop them whole rather than show their text.
         var text = NonContent().Replace(html, string.Empty);
+        // Table cells would otherwise run together into one word. An editor may wrap each
+        // cell's text in a paragraph, which must not break the row across lines.
+        text = CellParagraphEnd().Replace(text, string.Empty);
+        text = CellEnd().Replace(text, "  |  ");
         text = BlockEnd().Replace(text, "\n");
+        text = TrailingCellSeparator().Replace(text, string.Empty);
         text = Tag().Replace(text, string.Empty);
         text = WebUtility.HtmlDecode(text);
         text = BlankLines().Replace(text, "\n\n");
@@ -39,6 +44,15 @@ internal static partial class ModerationText
 
     [GeneratedRegex(@"<br\s*/?>|</(p|div|li|tr|h[1-6]|blockquote|pre)>", RegexOptions.IgnoreCase)]
     private static partial Regex BlockEnd();
+
+    [GeneratedRegex(@"</p>\s*(?=</(td|th)>)", RegexOptions.IgnoreCase)]
+    private static partial Regex CellParagraphEnd();
+
+    [GeneratedRegex(@"</(td|th)>\s*(?=<(td|th)\b)", RegexOptions.IgnoreCase)]
+    private static partial Regex CellEnd();
+
+    [GeneratedRegex(@"[ \t]*\|[ \t]*(?=\n|$)")]
+    private static partial Regex TrailingCellSeparator();
 
     [GeneratedRegex("<[^>]+>")]
     private static partial Regex Tag();
