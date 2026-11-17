@@ -4,7 +4,6 @@ using Static.Application.Common.CurrentUserService;
 using Static.Domain.Entities.Srs;
 using Static.Domain.Enums;
 using Static.EntityFrameworkCore.Repository.Guid;
-using Static.Helper.Constants.EnumCollections;
 using Static.MediatR.Command;
 using Static.Results;
 
@@ -47,7 +46,7 @@ internal sealed class CreateSrsDocumentCommandHandler(
             OwnerId          = currentUser.UserId,
             TemplateId       = request.TemplateId,
             Status           = SrsDocumentStatus.Draft,
-            IsTeacherContent = currentUser.IsUserRole(StaticRole.Teacher),
+            IsTeacherContent = currentUser.IsStaff,
             IsPublished      = false
         };
 

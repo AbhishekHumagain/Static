@@ -1,7 +1,6 @@
 using Static.Application.Common.CurrentUserService;
 using Static.Domain.Entities;
 using Static.EntityFrameworkCore.Repository.Guid;
-using Static.Helper.Constants.EnumCollections;
 using Static.MediatR.Command;
 using Static.Results;
 
@@ -22,7 +21,7 @@ internal sealed class CreateUmlDiagramCommandHandler(
             Content          = request.Content,
             DiagramType      = request.DiagramType,
             OwnerId          = currentUser.UserId,
-            IsTeacherContent = currentUser.IsUserRole(StaticRole.Teacher),
+            IsTeacherContent = currentUser.IsStaff,
             IsPublished      = false
         };
 

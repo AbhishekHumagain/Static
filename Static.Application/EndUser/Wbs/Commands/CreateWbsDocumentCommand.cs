@@ -4,7 +4,6 @@ using Static.Application.Common.CurrentUserService;
 using Static.Domain.Entities.Wbs;
 using Static.Domain.Enums;
 using Static.EntityFrameworkCore.Repository.Guid;
-using Static.Helper.Constants.EnumCollections;
 using Static.MediatR.Command;
 using Static.Results;
 
@@ -47,7 +46,7 @@ internal sealed class CreateWbsDocumentCommandHandler(
             OwnerId          = currentUser.UserId,
             TemplateId       = request.TemplateId,
             Status           = WbsDocumentStatus.Draft,
-            IsTeacherContent = currentUser.IsUserRole(StaticRole.Teacher),
+            IsTeacherContent = currentUser.IsStaff,
             IsPublished      = false
         };
 

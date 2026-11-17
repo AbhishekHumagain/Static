@@ -11,7 +11,16 @@ public class CurrentUserService(
     IHttpContextAccessor httpContextAccessor
 ) : UserSession.CurrentUser.Guid.CurrentUserService<StaticRole>(httpContextAccessor), ICurrentUserService
 {
-    
+    // Same order the local user row is given when a token carries several app roles.
+    private static readonly StaticRole[] RolePriority =
+    [
+        StaticRole.SuperAdmin, StaticRole.Teacher, StaticRole.Student
+    ];
+
+    protected override StaticRole PickPrimaryRole(IReadOnlyList<StaticRole> roles) =>
+        RolePriority.FirstOrDefault(role => roles.Contains(role), roles[0]);
+
+    public bool IsStaff => IsUserRoleAnyOf(out _, StaticRole.Teacher, StaticRole.SuperAdmin);
 }
 
 public static class CurrentUserServiceExtensions
