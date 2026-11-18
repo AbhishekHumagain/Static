@@ -143,14 +143,16 @@ public static class ConfigureServices
         {
             // Singleton: the Kafka producer is thread-safe and owns connection pooling
             // and batching, so one instance serves the whole process.
-            services.AddSingleton<INotificationPublisher, KafkaNotificationPublisher>();
+            services.AddKeyedSingleton<INotificationPublisher, KafkaNotificationPublisher>(
+                NotificationServiceExtensions.TransportKey);
             services.AddHostedService<KafkaNotificationConsumer>();
         }
         else
         {
             services.AddSingleton<InProcessNotificationPublisher>();
-            services.AddSingleton<INotificationPublisher>(sp =>
-                sp.GetRequiredService<InProcessNotificationPublisher>());
+            services.AddKeyedSingleton<INotificationPublisher>(
+                NotificationServiceExtensions.TransportKey,
+                (sp, _) => sp.GetRequiredService<InProcessNotificationPublisher>());
             services.AddHostedService<InProcessNotificationWorker>();
         }
 
@@ -226,7 +228,13 @@ public static class ConfigureServices
 
         services.AddHttpClient();
 
-        services.AddScoped<ICodeExecutionService, LocalPythonExecutionService>();
+        // Where user-submitted code runs. "Local" is a restricted child process inside
+        // this container; "Piston" sends it to a separate sandboxed service and is the
+        // one to use when the people running code are not trusted. See each class.
+        if (string.Equals(configuration["CodeExecution:Provider"], "Piston", StringComparison.OrdinalIgnoreCase))
+            services.AddScoped<ICodeExecutionService, PistonCodeExecutionService>();
+        else
+            services.AddScoped<ICodeExecutionService, LocalPythonExecutionService>();
 
         #endregion
 

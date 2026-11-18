@@ -18,7 +18,7 @@ internal sealed class GetUmlDiagramByIdQueryHandler(
     {
         var userId = currentUser.UserId;
 
-        var diagram = await diagramRepo.GetAll()
+        var diagram = await diagramRepo.GetAllNoTracking()
             .Where(d => d.Id == request.Id && !d.IsDeleted)
             .FirstOrDefaultAsync(cancellationToken);
 

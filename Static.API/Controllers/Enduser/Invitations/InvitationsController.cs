@@ -1,3 +1,5 @@
+using Static.API.Configurations;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Static.API.Controllers.Helper;
@@ -23,6 +25,7 @@ public sealed class InvitationsController : ApiControllerBase
     /// Details of the invitation behind a token, so the acceptance page can show who it
     /// is for. Returns 404 for any token that cannot be redeemed.
     /// </summary>
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
     [HttpGet("{token}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -40,6 +43,7 @@ public sealed class InvitationsController : ApiControllerBase
     /// invitation, never the request, so a token cannot create an account for another
     /// address.
     /// </summary>
+    [EnableRateLimiting(RateLimitPolicies.Signup)]
     [HttpPost("{token}/accept")]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

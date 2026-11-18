@@ -3,23 +3,23 @@ using Microsoft.EntityFrameworkCore;
 using Static.Application.Common.CurrentUserService;
 using Static.Domain.Entities.Srs;
 using Static.EntityFrameworkCore.Repository.Guid;
-using Static.MediatR.Command;
+using Static.MediatR.Query;
 using Static.Results;
 
-namespace Static.Application.EndUser.Srs.Commands;
+namespace Static.Application.EndUser.Srs.Queries;
 
 /// <summary>Exports an SRS document as a formatted Markdown string.</summary>
-public sealed record ExportSrsDocumentCommand(Guid Id) : ICommand<string>;
+public sealed record ExportSrsDocumentQuery(Guid Id) : IQuery<string>;
 
-internal sealed class ExportSrsDocumentCommandHandler(
+internal sealed class ExportSrsDocumentQueryHandler(
     ICurrentUserService currentUser,
     IGenericRepository<SrsDocument> documentRepo)
-    : ICommandHandler<ExportSrsDocumentCommand, string>
+    : IQueryHandler<ExportSrsDocumentQuery, string>
 {
     public async Task<Result<string>> Handle(
-        ExportSrsDocumentCommand request, CancellationToken cancellationToken)
+        ExportSrsDocumentQuery request, CancellationToken cancellationToken)
     {
-        var doc = await documentRepo.GetAll()
+        var doc = await documentRepo.GetAllNoTracking()
             .Where(d => d.Id == request.Id && !d.IsDeleted)
             .Select(d => new
             {
@@ -29,6 +29,8 @@ internal sealed class ExportSrsDocumentCommandHandler(
                 d.Status,
                 d.Methodology,
                 d.OwnerId,
+                d.IsPublished,
+                d.IsTeacherContent,
                 Sections = d.Sections
                     .Where(s => !s.IsDeleted)
                     .OrderBy(s => s.OrderIndex)
@@ -40,8 +42,10 @@ internal sealed class ExportSrsDocumentCommandHandler(
         if (doc is null)
             return SrsErrors.DocumentNotFound;
 
-        if (doc.OwnerId != currentUser.UserId)
-            return SrsErrors.Forbidden;
+        // The same rule as opening it: the owner, or anyone once a teacher has published it.
+        // Being able to read a document but not export it made no sense.
+        if (doc.OwnerId != currentUser.UserId && !(doc.IsPublished && doc.IsTeacherContent))
+            return SrsErrors.DocumentNotFound;
 
         var sb = new StringBuilder();
         sb.AppendLine($"# {doc.Title}");

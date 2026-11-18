@@ -26,6 +26,7 @@ public class StaticDbContext(
     public DbSet<UserLoginAttempt> UserLoginAttempt => Set<UserLoginAttempt>();
     public DbSet<TeacherInvitation> TeacherInvitation => Set<TeacherInvitation>();
     public DbSet<UserAvatar> UserAvatar => Set<UserAvatar>();
+    public DbSet<FeatureFlag> FeatureFlag => Set<FeatureFlag>();
     public DbSet<Lesson> Lesson => Set<Lesson>();
     public DbSet<CodeExample> CodeExample => Set<CodeExample>();
     public DbSet<LessonContentBlock> LessonContentBlock => Set<LessonContentBlock>();
@@ -65,6 +66,14 @@ public class StaticDbContext(
             b.Property(x => x.ContentType)
              .HasMaxLength(Domain.Entities.UserAvatar.ContentTypeLength)
              .IsRequired();
+        });
+
+        // Feature flags — at most one live row per feature.
+        builder.Entity<FeatureFlag>(b =>
+        {
+            b.HasIndex(x => x.Feature)
+             .IsUnique()
+             .HasFilter("\"IsDeleted\" = false");
         });
 
         // Teacher invitations
@@ -142,7 +151,41 @@ public class StaticDbContext(
         {
             b.Property(l => l.Difficulty).HasMaxLength(50);
             b.Property(l => l.GroupName).HasMaxLength(100);
+
+            // Every lesson list is "this subject, in order", optionally published only.
+            b.HasIndex(l => new { l.Category, l.OrderIndex });
         });
+
+        // ── Indexes for the queries every page runs ──────────────────────────────
+        // Documents are always read as "mine, or published by a teacher": lists, search,
+        // dashboards and moderation all filter on these columns.
+        builder.Entity<UmlDiagram>(b =>
+        {
+            b.HasIndex(d => d.OwnerId);
+            b.HasIndex(d => new { d.IsPublished, d.IsTeacherContent });
+        });
+        builder.Entity<SrsDocument>(b =>
+        {
+            b.HasIndex(d => d.OwnerId);
+            b.HasIndex(d => new { d.IsPublished, d.IsTeacherContent });
+        });
+        builder.Entity<WbsDocument>(b =>
+        {
+            b.HasIndex(d => d.OwnerId);
+            b.HasIndex(d => new { d.IsPublished, d.IsTeacherContent });
+        });
+
+        // The bell: one user's notifications, unread first, newest first.
+        builder.Entity<UserNotification>()
+               .HasIndex(n => new { n.UserId, n.IsSeen, n.CreationTime });
+
+        // The admin dashboard counts and lists sign-ins by time.
+        builder.Entity<UserLoginAttempt>()
+               .HasIndex(a => a.CreationTime);
+
+        // "Every student" (announcements, analytics) and the per-role user counts.
+        builder.Entity<User>()
+               .HasIndex(u => u.Role);
 
         // SRS relationships
         builder.Entity<SrsTemplate>()

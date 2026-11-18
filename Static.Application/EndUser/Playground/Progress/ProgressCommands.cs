@@ -14,8 +14,7 @@ namespace Static.Application.EndUser.Playground.Progress;
 /// <summary>Records that the signed-in user opened a step of a lesson.</summary>
 public sealed record MarkStepVisitedCommand(
     Guid LessonId,
-    LessonStep Step,
-    bool IncludeUnpublished = false) : ICommand;
+    LessonStep Step) : ICommand;
 
 internal sealed class MarkStepVisitedCommandHandler(
     ICurrentUserService currentUser,
@@ -28,8 +27,12 @@ internal sealed class MarkStepVisitedCommandHandler(
 
     public async Task<Result> Handle(MarkStepVisitedCommand request, CancellationToken cancellationToken)
     {
+        // Staff may use lessons that are still drafts; decided here, from who is asking,
+        // rather than trusted from whoever sent the request.
+        var includeDrafts = currentUser.IsStaff;
+
         var lesson = await lessonRepo.GetAllNoTracking()
-            .Where(l => l.Id == request.LessonId && (request.IncludeUnpublished || l.IsPublished))
+            .Where(l => l.Id == request.LessonId && (includeDrafts || l.IsPublished))
             .Select(l => new { l.Id, l.Title })
             .FirstOrDefaultAsync(cancellationToken);
 

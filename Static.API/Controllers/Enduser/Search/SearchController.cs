@@ -13,8 +13,6 @@ namespace Static.API.Controllers.EndUser.Search;
 [Route("api/search")]
 public sealed class SearchController : ApiControllerBase
 {
-    private const string TeacherRole    = "Teacher";
-    private const string SuperAdminRole = "SuperAdmin";
 
     /// <summary>
     /// Search lessons, SRS documents, UML diagrams and WBS plans (and, for a SuperAdmin, users).
@@ -33,13 +31,7 @@ public sealed class SearchController : ApiControllerBase
         [FromQuery] int limit = GlobalSearchQuery.DefaultLimit,
         CancellationToken ct = default)
     {
-        // A Keycloak token carries several role claims, so ask the principal rather than
-        // reading "the" role.
-        var isAdmin = User.IsInRole(SuperAdminRole);
-        var isStaff = isAdmin || User.IsInRole(TeacherRole);
-
-        var result = await Mediator.Send(
-            new GlobalSearchQuery(q, limit, IncludeDrafts: isStaff, IncludeUsers: isAdmin), ct);
+        var result = await Mediator.Send(new GlobalSearchQuery(q, limit), ct);
 
         return result.Match<IActionResult>(
             results => Ok(results),

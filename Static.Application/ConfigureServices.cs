@@ -1,6 +1,8 @@
 ﻿#define DISABLE_CACHING_BEHAVIOUR // Only for local testing (Comment to Enable)
 
 using Static.Application.Backoffice.Moderation;
+using Static.Application.Common.Features;
+using Static.Application.Common.Notifications.Delivery;
 using Static.Application.Backoffice.Moderation.Commands;
 using System.Reflection;
 using FluentValidation;
@@ -40,6 +42,8 @@ public static class ConfigureServices
 #if !(DEBUG && DISABLE_CACHING_BEHAVIOUR)
             cfg.AddOpenBehavior(typeof(CachingBehaviour<,>));
 #endif
+            // Outside the unit of work, so it runs once the transaction is settled.
+            cfg.AddOpenBehavior(typeof(DeferredNotificationBehaviour<,>));
             cfg.AddOpenBehavior(typeof(UnitOfWorkBehavior<,>));
         });
 
@@ -52,6 +56,10 @@ public static class ConfigureServices
         services.AddCacheKeyGenerator();
 
         services.AddUserSyncService();
+
+        // Feature flags: the settings are cached across requests, the access check is per request.
+        services.AddSingleton<FeatureFlagCache>();
+        services.AddScoped<IFeatureAccess, FeatureAccess>();
 
         // Content moderation: one view over every feature's content, and the actions on it.
         services.AddScoped<ModerationSources>();

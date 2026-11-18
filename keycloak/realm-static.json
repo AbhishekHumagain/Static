@@ -86,7 +86,11 @@
       "enabled": true,
       "clientAuthenticatorType": "client-secret",
       "secret": "${env.KEYCLOAK_CLIENT_SECRET:static-client-secret}",
-      "redirectUris": ["*"],
+      "redirectUris": [
+        "http://localhost:3000/*",
+        "http://localhost:4200/*",
+        "https://app.abhishekhumagain.com.np/*"
+      ],
       "webOrigins": ["+"],
       "notBefore": 0,
       "bearerOnly": false,

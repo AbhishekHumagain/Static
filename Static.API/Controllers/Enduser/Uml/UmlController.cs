@@ -1,3 +1,7 @@
+using Static.API.Configurations;
+using Microsoft.AspNetCore.RateLimiting;
+using Static.Domain.Enums;
+using Static.API.Filter;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Static.API.Controllers.Helper;
@@ -17,6 +21,7 @@ namespace Static.API.Controllers.Enduser.Uml;
 /// </summary>
 [Authorize(AuthenticationSchemes = ServiceCollectionExtensions.KeycloakScheme)]
 [Route("api/uml")]
+[RequiresFeature(PlatformFeature.Uml)]
 public sealed class UmlController : ApiControllerBase
 {
     // ─────────────────────────────────────────────────────────────────────────
@@ -38,6 +43,7 @@ public sealed class UmlController : ApiControllerBase
     /// }
     /// </code>
     /// </remarks>
+    [EnableRateLimiting(RateLimitPolicies.Render)]
     [HttpPost("render")]
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK, "image/svg+xml")]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -45,9 +51,9 @@ public sealed class UmlController : ApiControllerBase
     [ProducesResponseType(StatusCodes.Status502BadGateway)]
     public async Task<IActionResult> Render([FromBody] RenderRequest request, CancellationToken ct)
     {
-        var result = await Mediator.Send(new RenderUmlCommand(request.Content), ct);
+        var result = await Mediator.Send(new RenderUmlQuery(request.Content), ct);
         return result.Match<IActionResult>(
-            svg   => Content(svg, "image/svg+xml"),
+            svg   => Svg(svg),
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
     }
 
@@ -178,6 +184,7 @@ public sealed class UmlController : ApiControllerBase
     /// Returns SVG identical to <c>POST /api/uml/render</c> but uses the stored content.
     /// Only the owner can render it.
     /// </summary>
+    [EnableRateLimiting(RateLimitPolicies.Render)]
     [HttpGet("diagrams/{id:guid}/render")]
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK, "image/svg+xml")]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -188,8 +195,23 @@ public sealed class UmlController : ApiControllerBase
     {
         var result = await Mediator.Send(new RenderSavedDiagramQuery(id), ct);
         return result.Match<IActionResult>(
-            svg   => Content(svg, "image/svg+xml"),
+            svg   => Svg(svg),
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
+    }
+
+    /// <summary>
+    /// An SVG response that cannot act as a page.
+    /// <para>
+    /// An SVG is a document: opened directly, any script in it runs with this origin's
+    /// access. The diagram text comes from users, and a teacher's published diagram is
+    /// shown to every student, so the browser is told to treat it as inert content.
+    /// </para>
+    /// </summary>
+    private ContentResult Svg(string svg)
+    {
+        Response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+        Response.Headers.XContentTypeOptions   = "nosniff";
+        return Content(svg, "image/svg+xml");
     }
 }
 

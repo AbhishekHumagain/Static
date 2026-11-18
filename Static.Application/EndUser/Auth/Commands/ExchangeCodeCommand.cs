@@ -21,6 +21,8 @@ public sealed class ExchangeCodeCommandValidator : AbstractValidator<ExchangeCod
 
         RuleFor(x => x.RedirectUri)
             .NotEmpty()
-            .WithMessage("redirect_uri is required and must match the original request.");
+            .WithMessage("redirect_uri is required and must match the original request.")
+            .Must(RedirectUriRules.IsAllowed)
+            .WithMessage(RedirectUriRules.NotAllowedMessage);
     }
 }

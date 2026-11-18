@@ -1,3 +1,5 @@
+using Static.API.Configurations;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Static.API.Controllers.Helper;
@@ -146,6 +148,7 @@ public sealed class ProfileController : ApiControllerBase
     /// Change your password. Your current password is required — holding a valid session
     /// is not sufficient.
     /// </summary>
+    [EnableRateLimiting(RateLimitPolicies.Password)]
     [HttpPost("password")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

@@ -12,6 +12,15 @@ namespace Static.Application.Common.Notifications.Delivery;
 /// </summary>
 public static class NotificationServiceExtensions
 {
+    /// <summary>
+    /// DI key under which the infrastructure layer registers the publisher that actually
+    /// sends. Handlers never see it: they get the deferring publisher registered below.
+    /// </summary>
+    public const string TransportKey = DeferredNotificationPublisher.TransportKey;
+
     public static IServiceCollection AddNotificationDispatch(this IServiceCollection services) =>
-        services.AddScoped<INotificationDispatcher, NotificationDispatcher>();
+        services
+            .AddScoped<INotificationDispatcher, NotificationDispatcher>()
+            // Scoped: it holds one request's notifications until that request has saved.
+            .AddScoped<INotificationPublisher, DeferredNotificationPublisher>();
 }

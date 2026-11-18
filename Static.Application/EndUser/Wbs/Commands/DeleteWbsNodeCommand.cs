@@ -41,7 +41,7 @@ internal sealed class DeleteWbsNodeCommandHandler(
             return WbsErrors.CannotDeleteRoot;
 
         // Load all nodes for this document so we can find descendants
-        var allNodes = await nodeRepo.GetAll()
+        var allNodes = await nodeRepo.GetAllNoTracking()
             .Where(n => n.DocumentId == request.DocumentId && !n.IsDeleted)
             .Select(n => new { n.Id, n.ParentNodeId })
             .ToListAsync(cancellationToken);
@@ -60,9 +60,9 @@ internal sealed class DeleteWbsNodeCommandHandler(
             }
         }
 
-        // Soft-delete each node individually (repository handles the IsDeleted flag)
-        foreach (var id in toDelete)
-            await nodeRepo.DeleteAsync(id, cancellationToken);
+        // One query for the whole subtree. Deleting id by id ran a lookup per node, so
+        // removing a large branch cost as many round trips as it had nodes.
+        await nodeRepo.DeleteAsync(n => toDelete.Contains(n.Id), cancellationToken);
 
         return Result<bool>.From(true);
     }

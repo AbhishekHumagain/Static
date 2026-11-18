@@ -44,16 +44,22 @@ internal sealed class MoveWbsNodeCommandHandler(
         if (node is null)
             return WbsErrors.NodeNotFound;
 
-        // Guard: cannot move a node into one of its own descendants
-        if (request.NewParentId.HasValue && IsDescendant(allNodes, request.NodeId, request.NewParentId.Value))
-            return WbsErrors.CircularReference;
-
         // Determine new depth level
         int newLevel = 0;
-        if (request.NewParentId.HasValue)
+        if (request.NewParentId is { } newParentId)
         {
-            var newParent = allNodes.FirstOrDefault(n => n.Id == request.NewParentId.Value);
-            newLevel = (newParent?.Level ?? -1) + 1;
+            // A node cannot be its own parent, nor move under one of its descendants:
+            // either would cut the subtree loose from the document.
+            if (newParentId == request.NodeId || IsDescendant(allNodes, request.NodeId, newParentId))
+                return WbsErrors.CircularReference;
+
+            // allNodes holds this document's nodes only, so a parent that is not found
+            // here belongs to another document or does not exist.
+            var newParent = allNodes.FirstOrDefault(n => n.Id == newParentId);
+            if (newParent is null)
+                return WbsErrors.NodeNotFound;
+
+            newLevel = newParent.Level + 1;
         }
 
         int levelDelta = newLevel - node.Level;
