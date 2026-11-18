@@ -1,3 +1,6 @@
+using Static.API.Configurations;
+using Microsoft.AspNetCore.RateLimiting;
+using Static.API.Filter;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Static.API.Controllers.Helper;
@@ -15,6 +18,7 @@ namespace Static.API.Controllers.Backoffice.Playground;
 /// SuperAdmin can do everything a Teacher can.
 /// </summary>
 [Route("api-bo/playground")]
+[RequiresFeature(PlatformFeature.Playground)]
 [Authorize(Roles = "Teacher,SuperAdmin")]
 public sealed class PlaygroundAdminController : ApiControllerBase
 {
@@ -233,6 +237,7 @@ public sealed class PlaygroundAdminController : ApiControllerBase
     /// Teacher workflow: edit code → POST /api/playground/execute (preview) → PATCH here (persist).
     /// Accessible by: Teacher, SuperAdmin.
     /// </summary>
+    [EnableRateLimiting(RateLimitPolicies.CodeExecution)]
     [HttpPatch("examples/{id:guid}/save")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

@@ -13,27 +13,26 @@ public class PerformanceBehaviour<TRequest, TResponse>(
     where TRequest : notnull
     where TResponse : IResult
 {
+    private const int SlowRequestThresholdMs = 500;
+
     public virtual async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
     {
         var startTimeStamp = Stopwatch.GetTimestamp();
 
         var response = await next();
 
-        var elapsedTime = Stopwatch.GetElapsedTime(startTimeStamp);
+        // TotalMilliseconds, not Milliseconds: the latter is only the 0-999 component, so a
+        // request that took 1.2 s reported 200 ms and was never flagged.
+        var elapsedMilliseconds = (long)Stopwatch.GetElapsedTime(startTimeStamp).TotalMilliseconds;
 
-        var elapsedMilliseconds = elapsedTime.Milliseconds;
+        if (elapsedMilliseconds <= SlowRequestThresholdMs) return response;
 
-        if (elapsedMilliseconds <= 500) return response;
-
-        var requestName = typeof(TRequest).Name;
-        var userId = currentUserService.UserId;
-
-        logger.LogWarning("[Long Running Request] {RequestName} from user with Id: {UserId} took {ElapsedMilliseconds}ms.", requestName, userId, elapsedMilliseconds);
-
-        if (requestName != "AuthenticationCommand")
-        {
-            logger.LogWarning("[Long Running Request Data] {RequestName} Data: {Request}", requestName, request);
-        }
+        // The request itself is deliberately not logged. Requests carry passwords, refresh
+        // tokens and whole documents, and a slow login is exactly when one would be
+        // written out. The name and the user are enough to find the handler to look at.
+        logger.LogWarning(
+            "[Long Running Request] {RequestName} from user with Id: {UserId} took {ElapsedMilliseconds}ms.",
+            typeof(TRequest).Name, currentUserService.UserId, elapsedMilliseconds);
 
         return response;
     }

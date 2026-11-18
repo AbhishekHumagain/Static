@@ -21,7 +21,6 @@ namespace Static.Application.Backoffice.Dashboard.Queries;
 internal sealed class GetDashboardStatsQueryHandler(
     IGenericRepository<User> userRepo,
     IGenericRepository<Lesson> lessonRepo,
-    IGenericRepository<CodeExample> codeExampleRepo,
     IGenericRepository<UmlDiagram> umlRepo,
     IGenericRepository<SrsDocument> srsRepo,
     IGenericRepository<WbsDocument> wbsRepo,
@@ -81,11 +80,12 @@ internal sealed class GetDashboardStatsQueryHandler(
         // Playground lessons: published flag, but no per-role authoring split.
         var lessonTotal = await lessonRepo.CountAsync(ct);
         var lessonPublished = await lessonRepo.CountAsync(l => l.IsPublished, ct);
-        var codeExamples = await codeExampleRepo.CountAsync(ct);
 
+        // Lessons only. The total used to add code examples as well, which made it larger
+        // than published + unpublished and disagree with every other row in the table.
         var playground = new ContentStatDto(
             "Playground",
-            lessonTotal + codeExamples,
+            lessonTotal,
             lessonPublished,
             lessonTotal - lessonPublished,
             0,

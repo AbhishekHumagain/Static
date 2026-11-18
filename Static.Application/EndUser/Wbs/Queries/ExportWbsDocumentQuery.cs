@@ -4,22 +4,22 @@ using Static.Application.Common.CurrentUserService;
 using Static.Domain.Entities.Wbs;
 using Static.Domain.Enums;
 using Static.EntityFrameworkCore.Repository.Guid;
-using Static.MediatR.Command;
+using Static.MediatR.Query;
 using Static.Results;
 
-namespace Static.Application.EndUser.Wbs.Commands;
+namespace Static.Application.EndUser.Wbs.Queries;
 
 /// <summary>
 /// Exports a WBS document as an indented Markdown outline.
 /// Each tree level is represented by heading depth (H1 = root, H2 = level 1, etc.)
 /// with a WBS code prefix and optional metadata blockquote.
 /// </summary>
-public sealed record ExportWbsDocumentCommand(Guid Id) : ICommand<string>;
+public sealed record ExportWbsDocumentQuery(Guid Id) : IQuery<string>;
 
-internal sealed class ExportWbsDocumentCommandHandler(
+internal sealed class ExportWbsDocumentQueryHandler(
     ICurrentUserService currentUser,
     IGenericRepository<WbsDocument> documentRepo)
-    : ICommandHandler<ExportWbsDocumentCommand, string>
+    : IQueryHandler<ExportWbsDocumentQuery, string>
 {
     // Private projection record — avoids nullable-key issues with anonymous types in dictionaries
     private sealed record NodeRow(
@@ -35,9 +35,9 @@ internal sealed class ExportWbsDocumentCommandHandler(
         int           OrderIndex);
 
     public async Task<Result<string>> Handle(
-        ExportWbsDocumentCommand request, CancellationToken cancellationToken)
+        ExportWbsDocumentQuery request, CancellationToken cancellationToken)
     {
-        var doc = await documentRepo.GetAll()
+        var doc = await documentRepo.GetAllNoTracking()
             .Where(d => d.Id == request.Id && !d.IsDeleted)
             .Select(d => new
             {
@@ -47,6 +47,8 @@ internal sealed class ExportWbsDocumentCommandHandler(
                 d.Status,
                 d.Methodology,
                 d.OwnerId,
+                d.IsPublished,
+                d.IsTeacherContent,
                 Nodes = d.Nodes
                     .Where(n => !n.IsDeleted)
                     .Select(n => new NodeRow(
@@ -67,8 +69,10 @@ internal sealed class ExportWbsDocumentCommandHandler(
         if (doc is null)
             return WbsErrors.DocumentNotFound;
 
-        if (doc.OwnerId != currentUser.UserId)
-            return WbsErrors.Forbidden;
+        // The same rule as opening it: the owner, or anyone once a teacher has published it.
+        // Being able to read a document but not export it made no sense.
+        if (doc.OwnerId != currentUser.UserId && !(doc.IsPublished && doc.IsTeacherContent))
+            return WbsErrors.DocumentNotFound;
 
         var sb = new StringBuilder();
         sb.AppendLine($"# {doc.Title}");

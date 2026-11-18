@@ -17,12 +17,11 @@ namespace Static.Application.EndUser.Playground.Commands;
 /// (with its own prints silenced), then the test snippet runs and its stdout is compared
 /// with the expected output. When every test passes, the challenge is recorded in the
 /// user's lesson progress.
-/// <paramref name="IncludeUnpublished"/> lets teachers test challenges in draft lessons.
+/// Teachers and administrators can also test challenges in draft lessons.
 /// </summary>
 public sealed record GradeChallengeCommand(
     Guid ChallengeId,
-    string Code,
-    bool IncludeUnpublished = false) : ICommand<ChallengeRunResultDto>;
+    string Code) : ICommand<ChallengeRunResultDto>;
 
 public sealed class GradeChallengeCommandValidator : AbstractValidator<GradeChallengeCommand>
 {
@@ -47,8 +46,12 @@ internal sealed class GradeChallengeCommandHandler(
     public async Task<Result<ChallengeRunResultDto>> Handle(
         GradeChallengeCommand request, CancellationToken cancellationToken)
     {
+        // Staff may use lessons that are still drafts; decided here, from who is asking,
+        // rather than trusted from whoever sent the request.
+        var includeDrafts = currentUser.IsStaff;
+
         var challenge = await challengeRepo.GetAllNoTracking()
-            .Where(c => c.Id == request.ChallengeId && (request.IncludeUnpublished || c.Lesson.IsPublished))
+            .Where(c => c.Id == request.ChallengeId && (includeDrafts || c.Lesson.IsPublished))
             .FirstOrDefaultAsync(cancellationToken);
 
         if (challenge is null)

@@ -69,6 +69,55 @@ namespace Static.Infrastructure.Migrations
                     b.ToTable("DefaultSetting");
                 });
 
+            modelBuilder.Entity("Static.Domain.Entities.FeatureFlag", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<Guid?>("CreatorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("DeleterUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletionTime")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("Feature")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LastModificationTime")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<Guid?>("LastModifierUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("StudentEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("TeacherEnabled")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Feature")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    b.HasIndex("IsDeleted")
+                        .HasDatabaseName("IX_FeatureFlag_IsNotDeleted")
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    b.ToTable("FeatureFlag");
+                });
+
             modelBuilder.Entity("Static.Domain.Entities.Playground.CodeExample", b =>
                 {
                     b.Property<Guid>("Id")
@@ -279,6 +328,8 @@ namespace Static.Infrastructure.Migrations
                     b.HasIndex("IsDeleted")
                         .HasDatabaseName("IX_Lesson_IsNotDeleted")
                         .HasFilter("\"IsDeleted\" = false");
+
+                    b.HasIndex("Category", "OrderIndex");
 
                     b.ToTable("Lesson");
                 });
@@ -525,6 +576,10 @@ namespace Static.Infrastructure.Migrations
                     b.HasIndex("IsDeleted")
                         .HasDatabaseName("IX_SrsDocument_IsNotDeleted")
                         .HasFilter("\"IsDeleted\" = false");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("IsPublished", "IsTeacherContent");
 
                     b.ToTable("SrsDocument");
                 });
@@ -842,6 +897,10 @@ namespace Static.Infrastructure.Migrations
                         .HasDatabaseName("IX_UmlDiagram_IsNotDeleted")
                         .HasFilter("\"IsDeleted\" = false");
 
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("IsPublished", "IsTeacherContent");
+
                     b.ToTable("UmlDiagram");
                 });
 
@@ -929,6 +988,8 @@ namespace Static.Infrastructure.Migrations
                     b.HasIndex("NickName")
                         .IsUnique();
 
+                    b.HasIndex("Role");
+
                     b.ToTable("User");
                 });
 
@@ -1009,6 +1070,8 @@ namespace Static.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreationTime");
+
                     b.HasIndex("UserId");
 
                     b.ToTable("UserLoginAttempt");
@@ -1074,7 +1137,7 @@ namespace Static.Infrastructure.Migrations
                         .HasDatabaseName("IX_UserNotification_IsNotDeleted")
                         .HasFilter("\"IsDeleted\" = false");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "IsSeen", "CreationTime");
 
                     b.ToTable("UserNotification");
                 });
@@ -1186,6 +1249,10 @@ namespace Static.Infrastructure.Migrations
                     b.HasIndex("IsDeleted")
                         .HasDatabaseName("IX_WbsDocument_IsNotDeleted")
                         .HasFilter("\"IsDeleted\" = false");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("IsPublished", "IsTeacherContent");
 
                     b.ToTable("WbsDocument");
                 });

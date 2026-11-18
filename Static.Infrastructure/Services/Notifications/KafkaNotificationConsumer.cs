@@ -105,25 +105,17 @@ internal sealed class KafkaNotificationConsumer(
 
                 try
                 {
-                    using var scope = scopeFactory.CreateScope();
-                    await scope.ServiceProvider
-                               .GetRequiredService<INotificationDispatcher>()
-                               .DispatchAsync(message, stoppingToken);
-
-                    consumer.Commit(result);
+                    await DispatchWithRetryAsync(message, stoppingToken);
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                 {
                     break;
                 }
-                catch (Exception ex)
-                {
-                    // Offset deliberately left uncommitted: the message will be redelivered,
-                    // and the dispatcher's idempotency check makes that safe.
-                    logger.LogError(ex,
-                        "Could not dispatch notification {MessageId}; leaving offset uncommitted.",
-                        message.MessageId);
-                }
+
+                // Committed whether it was delivered or given up on. Leaving a failed
+                // message uncommitted does not get it redelivered: the next message that
+                // succeeds commits a later offset and silently carries this one with it.
+                consumer.Commit(result);
             }
         }
         finally
@@ -170,5 +162,48 @@ internal sealed class KafkaNotificationConsumer(
         }
 
         _ = ct;
+    }
+
+    private const int MaxDispatchAttempts = 5;
+
+    /// <summary>
+    /// Dispatches one notification, trying again on failure with a growing pause (1, 2, 4,
+    /// 8 seconds). The usual cause is a database or mail server that is briefly away, and
+    /// the dispatcher is idempotent, so a repeat is safe. After the last attempt the
+    /// message is given up on and logged, so that one that can never succeed does not
+    /// hold up everything queued behind it.
+    /// </summary>
+    private async Task DispatchWithRetryAsync(NotificationMessage message, CancellationToken stoppingToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                using var scope = scopeFactory.CreateScope();
+                await scope.ServiceProvider
+                           .GetRequiredService<INotificationDispatcher>()
+                           .DispatchAsync(message, stoppingToken);
+                return;
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex) when (attempt < MaxDispatchAttempts)
+            {
+                logger.LogWarning(ex,
+                    "Could not dispatch notification {MessageId} (attempt {Attempt} of {Max}); retrying.",
+                    message.MessageId, attempt, MaxDispatchAttempts);
+
+                await Task.Delay(TimeSpan.FromSeconds(Math.Pow(2, attempt - 1)), stoppingToken);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex,
+                    "Giving up on notification {MessageId} for user {UserId} after {Max} attempts.",
+                    message.MessageId, message.UserId, MaxDispatchAttempts);
+                return;
+            }
+        }
     }
 }

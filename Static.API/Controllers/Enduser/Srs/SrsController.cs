@@ -1,3 +1,4 @@
+using Static.API.Filter;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Static.API.Controllers.Helper;
@@ -20,6 +21,7 @@ namespace Static.API.Controllers.Enduser.Srs;
 /// </summary>
 [Authorize(AuthenticationSchemes = ServiceCollectionExtensions.KeycloakScheme)]
 [Route("api/srs")]
+[RequiresFeature(PlatformFeature.Srs)]
 public sealed class SrsController : ApiControllerBase
 {
     // ─────────────────────────────────────────────────────────────────────────
@@ -178,7 +180,7 @@ public sealed class SrsController : ApiControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ExportDocument(Guid id, CancellationToken ct)
     {
-        var result = await Mediator.Send(new ExportSrsDocumentCommand(id), ct);
+        var result = await Mediator.Send(new ExportSrsDocumentQuery(id), ct);
         return result.Match<IActionResult>(
             md    => Content(md, "text/markdown"),
             error => Problem(detail: error.Message, statusCode: (int)error.Code));

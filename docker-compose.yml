@@ -87,6 +87,10 @@ services:
     restart: unless-stopped
     environment:
       - PLANTUML_LIMIT_SIZE=8192
+      # Diagram text comes from users. ALLOWLIST stops !include / !includeurl from
+      # fetching URLs or reading files (the built-in standard library still works),
+      # so a diagram cannot be used to reach other containers on this network.
+      - PLANTUML_SECURITY_PROFILE=ALLOWLIST
     ports:
       - "8081:8080"   # host:8081 → local dev; inside Docker use http://plantuml-server:8080
     healthcheck:

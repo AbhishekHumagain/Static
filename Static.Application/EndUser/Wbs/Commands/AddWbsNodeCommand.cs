@@ -56,12 +56,20 @@ internal sealed class AddWbsNodeCommandHandler(
         int level = 0;
         if (request.ParentNodeId.HasValue)
         {
-            var parent = await nodeRepo.GetAll()
-                .Where(n => n.Id == request.ParentNodeId.Value && !n.IsDeleted)
+            // The parent must be a node of this same document. Looked up by id alone, a
+            // node could be attached under a node of someone else's document, and an id
+            // that matched nothing fell through to a foreign-key error.
+            var parent = await nodeRepo.GetAllNoTracking()
+                .Where(n => n.Id == request.ParentNodeId.Value
+                         && n.DocumentId == request.DocumentId
+                         && !n.IsDeleted)
                 .Select(n => new { n.Level })
                 .FirstOrDefaultAsync(cancellationToken);
 
-            level = (parent?.Level ?? -1) + 1;
+            if (parent is null)
+                return WbsErrors.NodeNotFound;
+
+            level = parent.Level + 1;
         }
 
         var node = new WbsNode

@@ -60,7 +60,11 @@ internal sealed class ChangeMyPasswordCommandHandler(
 
         try
         {
-            await keycloak.LoginAsync(username, request.CurrentPassword, cancellationToken);
+            var verification = await keycloak.LoginAsync(username, request.CurrentPassword, cancellationToken);
+
+            // That sign-in was only a way to test the password, but it opened a real
+            // session. Close it, or every password change leaves one behind.
+            await CloseVerificationSessionAsync(verification.RefreshToken, cancellationToken);
         }
         catch (HttpRequestException ex) when (
             ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.BadRequest)
@@ -94,5 +98,20 @@ internal sealed class ChangeMyPasswordCommandHandler(
             cancellationToken);
 
         return Result.Success();
+    }
+
+    private async Task CloseVerificationSessionAsync(string? refreshToken, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(refreshToken)) return;
+
+        try
+        {
+            await keycloak.LogoutAsync(refreshToken, ct);
+        }
+        catch (HttpRequestException)
+        {
+            // The password was correct, which is all this step was for. A session that
+            // could not be closed expires on its own.
+        }
     }
 }

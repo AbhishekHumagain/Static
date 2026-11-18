@@ -1,3 +1,6 @@
+using Static.API.Configurations;
+using Microsoft.AspNetCore.RateLimiting;
+using Static.API.Filter;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Static.API.Controllers.Helper;
@@ -18,6 +21,7 @@ namespace Static.API.Controllers.EndUser.Playground;
 /// </para>
 /// </summary>
 [Route("api/playground")]
+[RequiresFeature(PlatformFeature.Playground)]
 [Authorize(Roles = "Student,Teacher,SuperAdmin")]
 public sealed class PlaygroundController : ApiControllerBase
 {
@@ -64,6 +68,7 @@ public sealed class PlaygroundController : ApiControllerBase
     /// Accessible by: Student (view and run), Teacher (test before saving).
     /// Max code length: 10,000 characters. Execution timeout: 10 seconds.
     /// </summary>
+    [EnableRateLimiting(RateLimitPolicies.CodeExecution)]
     [HttpPost("execute")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -85,6 +90,7 @@ public sealed class PlaygroundController : ApiControllerBase
     /// Grade "Try It" code against the challenge's test cases. Nothing is saved.
     /// Accessible by: Student, Teacher, SuperAdmin.
     /// </summary>
+    [EnableRateLimiting(RateLimitPolicies.CodeExecution)]
     [HttpPost("challenges/{challengeId:guid}/run")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -97,7 +103,7 @@ public sealed class PlaygroundController : ApiControllerBase
         CancellationToken ct)
     {
         var result = await Mediator.Send(
-            new GradeChallengeCommand(challengeId, request.Code, IncludeUnpublished: IsStaff), ct);
+            new GradeChallengeCommand(challengeId, request.Code), ct);
         return result.Match<IActionResult>(
             run   => Ok(run),
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
@@ -115,7 +121,7 @@ public sealed class PlaygroundController : ApiControllerBase
     public async Task<IActionResult> GetChallengeSolution(Guid challengeId, CancellationToken ct)
     {
         var result = await Mediator.Send(
-            new GetChallengeSolutionQuery(challengeId, IncludeUnpublished: IsStaff), ct);
+            new GetChallengeSolutionQuery(challengeId), ct);
         return result.Match<IActionResult>(
             solution => Ok(solution),
             error    => Problem(detail: error.Message, statusCode: (int)error.Code));
@@ -138,7 +144,7 @@ public sealed class PlaygroundController : ApiControllerBase
         CancellationToken ct)
     {
         var result = await Mediator.Send(
-            new AnswerQuizQuestionCommand(questionId, request.SelectedOptionIndex, IncludeUnpublished: IsStaff), ct);
+            new AnswerQuizQuestionCommand(questionId, request.SelectedOptionIndex), ct);
         return result.Match<IActionResult>(
             answer => Ok(answer),
             error  => Problem(detail: error.Message, statusCode: (int)error.Code));
@@ -175,7 +181,7 @@ public sealed class PlaygroundController : ApiControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> MarkStepVisited(Guid lessonId, LessonStep step, CancellationToken ct)
     {
-        var result = await Mediator.Send(new MarkStepVisitedCommand(lessonId, step, IncludeUnpublished: IsStaff), ct);
+        var result = await Mediator.Send(new MarkStepVisitedCommand(lessonId, step), ct);
         return result.Match<IActionResult>(
             ()    => NoContent(),
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
@@ -196,9 +202,6 @@ public sealed class PlaygroundController : ApiControllerBase
             ()    => NoContent(),
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
     }
-
-    /// <summary>Teachers and administrators may preview and test draft (unpublished) lessons.</summary>
-    private bool IsStaff => User.IsInRole("Teacher") || User.IsInRole("SuperAdmin");
 }
 
 /// <summary>Code execution request payload.</summary>

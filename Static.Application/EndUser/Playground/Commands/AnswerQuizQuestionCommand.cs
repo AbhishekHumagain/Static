@@ -14,12 +14,11 @@ namespace Static.Application.EndUser.Playground.Commands;
 
 /// <summary>
 /// Checks a quiz answer, saves it to the user's lesson progress, and reveals the correct
-/// option plus the explanation. <paramref name="IncludeUnpublished"/> lets teachers use drafts.
+/// option plus the explanation. Teachers and administrators can also use drafts.
 /// </summary>
 public sealed record AnswerQuizQuestionCommand(
     Guid QuestionId,
-    int SelectedOptionIndex,
-    bool IncludeUnpublished = false) : ICommand<QuizAnswerResultDto>;
+    int SelectedOptionIndex) : ICommand<QuizAnswerResultDto>;
 
 public sealed class AnswerQuizQuestionCommandValidator : AbstractValidator<AnswerQuizQuestionCommand>
 {
@@ -40,8 +39,12 @@ internal sealed class AnswerQuizQuestionCommandHandler(
     public async Task<Result<QuizAnswerResultDto>> Handle(
         AnswerQuizQuestionCommand request, CancellationToken cancellationToken)
     {
+        // Staff may use lessons that are still drafts; decided here, from who is asking,
+        // rather than trusted from whoever sent the request.
+        var includeDrafts = currentUser.IsStaff;
+
         var question = await questionRepo.GetAllNoTracking()
-            .Where(q => q.Id == request.QuestionId && (request.IncludeUnpublished || q.Lesson.IsPublished))
+            .Where(q => q.Id == request.QuestionId && (includeDrafts || q.Lesson.IsPublished))
             .FirstOrDefaultAsync(cancellationToken);
 
         if (question is null)

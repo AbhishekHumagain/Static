@@ -1,17 +1,17 @@
 using FluentValidation;
-using Static.MediatR.Command;
+using Static.MediatR.Query;
 
-namespace Static.Application.EndUser.Uml.Commands;
+namespace Static.Application.EndUser.Uml.Queries;
 
 /// <summary>
 /// Render PlantUML text to SVG without persisting a diagram.
 /// Returns the raw SVG string.
 /// </summary>
-public sealed record RenderUmlCommand(string Content) : ICommand<string>;
+public sealed record RenderUmlQuery(string Content) : IQuery<string>;
 
-public sealed class RenderUmlCommandValidator : AbstractValidator<RenderUmlCommand>
+public sealed class RenderUmlQueryValidator : AbstractValidator<RenderUmlQuery>
 {
-    public RenderUmlCommandValidator()
+    public RenderUmlQueryValidator()
     {
         RuleFor(x => x.Content)
             .NotEmpty()

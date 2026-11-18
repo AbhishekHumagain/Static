@@ -53,16 +53,12 @@ internal sealed class MarkAllNotificationsSeenCommandHandler(
         if (currentUser.UserIdOrNull is not { } userId)
             return NotificationErrors.NotSignedIn;
 
-        var unread = await notificationRepo.GetAll()
+        // A single UPDATE. Nothing about the rows is needed here, so there is no reason
+        // to load every unread notification just to set one flag on each.
+        var marked = await notificationRepo.GetAll()
             .Where(n => n.UserId == userId && !n.IsSeen)
-            .ToListAsync(cancellationToken);
+            .ExecuteUpdateAsync(set => set.SetProperty(n => n.IsSeen, true), cancellationToken);
 
-        foreach (var notification in unread)
-            notification.IsSeen = true;
-
-        if (unread.Count > 0)
-            notificationRepo.UpdateRange(unread);
-
-        return Result<int>.From(unread.Count);
+        return Result<int>.From(marked);
     }
 }

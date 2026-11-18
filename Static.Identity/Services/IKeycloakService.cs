@@ -26,7 +26,7 @@ public interface IKeycloakService
     /// After the user authenticates, Keycloak redirects back to <paramref name="redirectUri"/>
     /// with <c>?code=...</c> appended.
     /// </summary>
-    Task<string> GetGoogleAuthUrlAsync(string redirectUri, CancellationToken ct = default);
+    Task<string> GetGoogleAuthUrlAsync(string state, string redirectUri, CancellationToken ct = default);
 
     /// <summary>
     /// Exchange the authorization <paramref name="code"/> returned by Keycloak's Google

@@ -9,7 +9,7 @@ internal sealed class GetGoogleAuthUrlQueryHandler(IKeycloakService keycloakServ
 {
     public async Task<Result<string>> Handle(GetGoogleAuthUrlQuery request, CancellationToken cancellationToken)
     {
-        var url = await keycloakService.GetGoogleAuthUrlAsync(request.RedirectUri, cancellationToken);
+        var url = await keycloakService.GetGoogleAuthUrlAsync(request.State, request.RedirectUri, cancellationToken);
         return Result<string>.From(url);
     }
 }

@@ -38,10 +38,26 @@ internal sealed class KeycloakAdminService(
         var token = await GetAdminTokenAsync(ct);
 
         var userId = await CreateKeycloakUserAsync(token, username, email, firstName, lastName, ct);
-        await ApplyPasswordAsync(token, userId, password, ct);
 
-        var role = await GetRealmRoleAsync(token, roleName, ct);
-        await AssignRoleAsync(token, userId, role, ct);
+        try
+        {
+            await ApplyPasswordAsync(token, userId, password, ct);
+
+            var role = await GetRealmRoleAsync(token, roleName, ct);
+            await AssignRoleAsync(token, userId, role, ct);
+        }
+        catch (Exception ex)
+        {
+            // Keycloak has no transaction across these calls. Left as it is, the account
+            // would exist with no password or no role: unusable, and holding the username
+            // so that trying again fails with "already exists". Remove it, so the caller's
+            // error means "nothing was created" and a retry can succeed.
+            logger.LogWarning(ex,
+                "Creating Keycloak user '{Username}' failed after the account was made; removing it.", username);
+
+            await RemoveHalfCreatedUserAsync(token, userId, username);
+            throw;
+        }
 
         logger.LogInformation(
             "Created Keycloak user '{Username}' with role '{Role}' (id={UserId})",
@@ -96,10 +112,31 @@ internal sealed class KeycloakAdminService(
                 : null;
     }
 
+    /// <summary>
+    /// Best effort, and deliberately not tied to the request's cancellation: a client that
+    /// has gone away is exactly when the clean-up still has to happen.
+    /// </summary>
+    private async Task RemoveHalfCreatedUserAsync(string token, string userId, string username)
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Delete, $"{UsersEndpoint}/{Uri.EscapeDataString(userId)}");
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            (await httpClient.SendAsync(req, CancellationToken.None)).EnsureSuccessStatusCode();
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex,
+                "Could not remove half-created Keycloak user '{Username}' ({UserId}); it must be deleted by hand.",
+                username, userId);
+        }
+    }
+
     public async Task DeleteUserAsync(string userId, CancellationToken ct = default)
     {
         var token = await GetAdminTokenAsync(ct);
-        using var req = new HttpRequestMessage(HttpMethod.Delete, $"{UsersEndpoint}/{userId}");
+        // Escaped: the id arrives from a route value and becomes part of an admin URL.
+        using var req = new HttpRequestMessage(HttpMethod.Delete, $"{UsersEndpoint}/{Uri.EscapeDataString(userId)}");
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var res = await httpClient.SendAsync(req, ct);
         res.EnsureSuccessStatusCode();

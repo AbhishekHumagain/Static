@@ -29,18 +29,36 @@ internal sealed class GetRecentActivitiesQueryHandler(
         var page = Math.Max(request.Page, 1);
         var size = Math.Clamp(request.Size, 1, 100);
 
-        // Fetch enough from each source to satisfy the requested page once merged.
-        var window = page * size;
+        // Fetch enough from each source to satisfy the requested page once merged. Capped:
+        // this is a feed of what happened lately, and without a limit page=100000 would
+        // read every table whole.
+        var window = Math.Min(page * size, MaxWindow);
 
         // One after another, not Task.WhenAll: the repositories share a single scoped
         // DbContext, which allows only one operation at a time. Running them together
         // failed intermittently and left the feed empty.
         List<ActivityItemDto>[] streams =
         [
-            await ContentStreamAsync(lessonRepo, "Playground", l => l.Title, window, cancellationToken),
-            await ContentStreamAsync(umlRepo, "Uml", d => d.Title, window, cancellationToken),
-            await ContentStreamAsync(srsRepo, "Srs", d => d.Title, window, cancellationToken),
-            await ContentStreamAsync(wbsRepo, "Wbs", d => d.Title, window, cancellationToken),
+            await ContentStreamAsync("Playground", lessonRepo.GetAllNoTracking().Select(l => new ContentRow
+            {
+                Title = l.Title, CreationTime = l.CreationTime, CreatorUserId = l.CreatorUserId,
+                LastModificationTime = l.LastModificationTime, LastModifierUserId = l.LastModifierUserId
+            }), window, cancellationToken),
+            await ContentStreamAsync("Uml", umlRepo.GetAllNoTracking().Select(d => new ContentRow
+            {
+                Title = d.Title, CreationTime = d.CreationTime, CreatorUserId = d.CreatorUserId,
+                LastModificationTime = d.LastModificationTime, LastModifierUserId = d.LastModifierUserId
+            }), window, cancellationToken),
+            await ContentStreamAsync("Srs", srsRepo.GetAllNoTracking().Select(d => new ContentRow
+            {
+                Title = d.Title, CreationTime = d.CreationTime, CreatorUserId = d.CreatorUserId,
+                LastModificationTime = d.LastModificationTime, LastModifierUserId = d.LastModifierUserId
+            }), window, cancellationToken),
+            await ContentStreamAsync("Wbs", wbsRepo.GetAllNoTracking().Select(d => new ContentRow
+            {
+                Title = d.Title, CreationTime = d.CreationTime, CreatorUserId = d.CreatorUserId,
+                LastModificationTime = d.LastModificationTime, LastModifierUserId = d.LastModifierUserId
+            }), window, cancellationToken),
             await LoginStreamAsync(window, cancellationToken),
         ];
 
@@ -54,17 +72,26 @@ internal sealed class GetRecentActivitiesQueryHandler(
         return Result<IReadOnlyList<ActivityItemDto>>.From(merged);
     }
 
-    private static async Task<List<ActivityItemDto>> ContentStreamAsync<T>(
-        IGenericRepository<T> repo,
-        string feature,
-        System.Linq.Expressions.Expression<Func<T, string>> titleSelector,
-        int take,
-        CancellationToken ct)
-        where T : Domain.Common.BaseAuditableEntity
-    {
-        var titleFunc = titleSelector.Compile();
+    /// <summary>Most rows any one source contributes, however deep the page.</summary>
+    private const int MaxWindow = 500;
 
-        var rows = await repo.GetAllNoTracking()
+    /// <summary>
+    /// The five columns the feed shows. Each source is projected to this in SQL, so a
+    /// lesson's or a diagram's whole content is never loaded to display its title.
+    /// </summary>
+    private sealed class ContentRow
+    {
+        public string Title { get; init; } = string.Empty;
+        public DateTime CreationTime { get; init; }
+        public Guid? CreatorUserId { get; init; }
+        public DateTime? LastModificationTime { get; init; }
+        public Guid? LastModifierUserId { get; init; }
+    }
+
+    private static async Task<List<ActivityItemDto>> ContentStreamAsync(
+        string feature, IQueryable<ContentRow> source, int take, CancellationToken ct)
+    {
+        var rows = await source
             .OrderByDescending(e => e.LastModificationTime ?? e.CreationTime)
             .Take(take)
             .ToListAsync(ct);
@@ -73,7 +100,7 @@ internal sealed class GetRecentActivitiesQueryHandler(
             .Select(e => new ActivityItemDto(
                 feature,
                 e.LastModificationTime.HasValue ? "Updated" : "Created",
-                titleFunc(e),
+                e.Title,
                 e.LastModifierUserId ?? e.CreatorUserId,
                 e.LastModificationTime ?? e.CreationTime))
             .ToList();

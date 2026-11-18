@@ -22,6 +22,8 @@ public sealed class RegisterStudentCommandValidator : AbstractValidator<Register
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256);
         RuleFor(x => x.FirstName).NotEmpty().MaximumLength(100);
         RuleFor(x => x.LastName).NotEmpty().MaximumLength(100);
-        RuleFor(x => x.Password).NotEmpty().MinimumLength(6);
+        // Eight, the same as invitations and password changes; six was a leftover that the
+        // sign-up form never allowed anyway.
+        RuleFor(x => x.Password).NotEmpty().MinimumLength(8);
     }
 }
