@@ -94,16 +94,21 @@ public sealed class AuthController : ApiControllerBase
     /// Pass that code to <c>POST /api/auth/google/callback</c>.
     /// </summary>
     /// <param name="redirectUri">
-    /// The URI Keycloak redirects to after Google login.
-    /// Must be registered in both Google Cloud Console and Keycloak client settings.
-    /// Examples: <c>https://myapp.com/auth/callback</c> or <c>myapp://auth/callback</c>.
+    /// The URI Keycloak redirects to after Google login. Must be on one of this
+    /// application's own web origins (the CORS list), e.g. <c>https://myapp.com/auth/callback</c>.
     /// </param>
+    /// <param name="state">
+    /// A random value (16+ characters) generated and remembered by the client. It is
+    /// returned with the code; the client must reject a response with a different value.
+    /// </param>
+    /// <param name="ct">Cancellation token.</param>
     [EnableRateLimiting(RateLimitPolicies.Auth)]
     [HttpGet("google")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GoogleAuthUrl([FromQuery] string redirectUri, CancellationToken ct)
+    public async Task<IActionResult> GoogleAuthUrl(
+        [FromQuery] string redirectUri, [FromQuery] string state, CancellationToken ct)
     {
-        var result = await Mediator.Send(new GetGoogleAuthUrlQuery(redirectUri), ct);
+        var result = await Mediator.Send(new GetGoogleAuthUrlQuery(redirectUri, state), ct);
 
         return result.Match<IActionResult>(
             url   => Ok(new { authUrl = url }),

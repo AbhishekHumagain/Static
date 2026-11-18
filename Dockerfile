@@ -78,7 +78,9 @@ RUN groupadd --system --gid 1001 appgroup \
 
 WORKDIR /app
 
-COPY --from=builder --chown=appuser:appgroup /app/publish .
+# Owned by root and only readable by the app's user. The playground runs user-submitted
+# code as that same user; if it owned these files, that code could rewrite the API itself.
+COPY --from=builder /app/publish .
 
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080

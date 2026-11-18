@@ -18,6 +18,10 @@ using Static.API.Hubs;
 using Static.API.Services;
 using Static.Application.Common.Notifications.Delivery;
 
+// Before anything else: child processes (the code playground) must not be able to read
+// this process's settings out of /proc.
+ProcessHardening.HideProcessState();
+
 var builder = WebApplication.CreateBuilder(args);
 var isProduction = builder.Environment.IsProduction();
 

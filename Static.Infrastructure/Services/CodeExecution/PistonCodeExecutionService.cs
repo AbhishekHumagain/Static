@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -7,13 +8,24 @@ using Static.Application.Common.Interfaces;
 namespace Static.Infrastructure.Services.CodeExecution;
 
 /// <summary>
-/// Executes code snippets via the Piston sandboxed execution API (https://emkc.org/api/v2/piston).
-/// No API key required. Supports Python, JavaScript, and many other languages.
+/// Executes code through a Piston server, which runs each submission in its own isolated
+/// sandbox with no access to this API's files, settings or network.
+/// <para>
+/// Selected with <c>CodeExecution:Provider=Piston</c>. <c>CodeExecution:PistonUrl</c> is
+/// the server's base URL (for a self-hosted instance, e.g. <c>http://piston:2000/api/v2</c>);
+/// it defaults to the public instance, which is rate limited and may require access.
+/// </para>
 /// </summary>
 internal sealed class PistonCodeExecutionService(
     HttpClient httpClient,
+    IConfiguration configuration,
     ILogger<PistonCodeExecutionService> logger) : ICodeExecutionService
 {
+    private const string PublicInstance = "https://emkc.org/api/v2/piston";
+
+    private string ExecuteUrl =>
+        (configuration["CodeExecution:PistonUrl"] is { Length: > 0 } url ? url : PublicInstance).TrimEnd('/') + "/execute";
+
     private static readonly JsonSerializerOptions _json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
@@ -35,7 +47,7 @@ internal sealed class PistonCodeExecutionService(
         logger.LogDebug("Executing {Language} code via Piston ({Length} chars)", language, code.Length);
 
         var response = await httpClient.PostAsJsonAsync(
-            "https://emkc.org/api/v2/piston/execute", request, _json, ct);
+            ExecuteUrl, request, _json, ct);
 
         response.EnsureSuccessStatusCode();
 

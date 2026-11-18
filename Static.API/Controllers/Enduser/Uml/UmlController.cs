@@ -53,7 +53,7 @@ public sealed class UmlController : ApiControllerBase
     {
         var result = await Mediator.Send(new RenderUmlCommand(request.Content), ct);
         return result.Match<IActionResult>(
-            svg   => Content(svg, "image/svg+xml"),
+            svg   => Svg(svg),
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
     }
 
@@ -195,8 +195,23 @@ public sealed class UmlController : ApiControllerBase
     {
         var result = await Mediator.Send(new RenderSavedDiagramQuery(id), ct);
         return result.Match<IActionResult>(
-            svg   => Content(svg, "image/svg+xml"),
+            svg   => Svg(svg),
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
+    }
+
+    /// <summary>
+    /// An SVG response that cannot act as a page.
+    /// <para>
+    /// An SVG is a document: opened directly, any script in it runs with this origin's
+    /// access. The diagram text comes from users, and a teacher's published diagram is
+    /// shown to every student, so the browser is told to treat it as inert content.
+    /// </para>
+    /// </summary>
+    private ContentResult Svg(string svg)
+    {
+        Response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+        Response.Headers.XContentTypeOptions   = "nosniff";
+        return Content(svg, "image/svg+xml");
     }
 }
 

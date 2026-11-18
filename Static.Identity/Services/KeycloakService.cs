@@ -93,7 +93,7 @@ internal sealed class KeycloakService(
 
     // ── Google / Social login (Authorization Code flow) ──────────────────────
 
-    public Task<string> GetGoogleAuthUrlAsync(string redirectUri, CancellationToken ct = default)
+    public Task<string> GetGoogleAuthUrlAsync(string state, string redirectUri, CancellationToken ct = default)
     {
         // Build the Keycloak authorization URL.
         // kc_idp_hint=google instructs Keycloak to skip its own login page
@@ -103,6 +103,9 @@ internal sealed class KeycloakService(
                   $"&response_type=code" +
                   $"&scope=openid%20profile%20email" +
                   $"&kc_idp_hint=google" +
+                  // Echoed back with the code so the client can tell its own sign-in
+                  // from one started elsewhere.
+                  $"&state={Uri.EscapeDataString(state)}" +
                   $"&redirect_uri={Uri.EscapeDataString(redirectUri)}";
 
         return Task.FromResult(url);

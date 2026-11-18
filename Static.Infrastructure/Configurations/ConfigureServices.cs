@@ -226,7 +226,13 @@ public static class ConfigureServices
 
         services.AddHttpClient();
 
-        services.AddScoped<ICodeExecutionService, LocalPythonExecutionService>();
+        // Where user-submitted code runs. "Local" is a restricted child process inside
+        // this container; "Piston" sends it to a separate sandboxed service and is the
+        // one to use when the people running code are not trusted. See each class.
+        if (string.Equals(configuration["CodeExecution:Provider"], "Piston", StringComparison.OrdinalIgnoreCase))
+            services.AddScoped<ICodeExecutionService, PistonCodeExecutionService>();
+        else
+            services.AddScoped<ICodeExecutionService, LocalPythonExecutionService>();
 
         #endregion
 
