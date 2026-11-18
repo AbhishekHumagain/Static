@@ -1,3 +1,4 @@
+using Static.API.Filter;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Static.API.Controllers.Helper;
@@ -26,6 +27,7 @@ namespace Static.API.Controllers.Enduser.Wbs;
 /// </summary>
 [Authorize(AuthenticationSchemes = ServiceCollectionExtensions.KeycloakScheme)]
 [Route("api/wbs")]
+[RequiresFeature(PlatformFeature.Wbs)]
 public sealed class WbsController : ApiControllerBase
 {
     // ─────────────────────────────────────────────────────────────────────────

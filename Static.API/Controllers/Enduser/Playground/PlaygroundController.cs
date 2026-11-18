@@ -1,3 +1,6 @@
+using Static.API.Configurations;
+using Microsoft.AspNetCore.RateLimiting;
+using Static.API.Filter;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Static.API.Controllers.Helper;
@@ -18,6 +21,7 @@ namespace Static.API.Controllers.EndUser.Playground;
 /// </para>
 /// </summary>
 [Route("api/playground")]
+[RequiresFeature(PlatformFeature.Playground)]
 [Authorize(Roles = "Student,Teacher,SuperAdmin")]
 public sealed class PlaygroundController : ApiControllerBase
 {
@@ -64,6 +68,7 @@ public sealed class PlaygroundController : ApiControllerBase
     /// Accessible by: Student (view and run), Teacher (test before saving).
     /// Max code length: 10,000 characters. Execution timeout: 10 seconds.
     /// </summary>
+    [EnableRateLimiting(RateLimitPolicies.CodeExecution)]
     [HttpPost("execute")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -85,6 +90,7 @@ public sealed class PlaygroundController : ApiControllerBase
     /// Grade "Try It" code against the challenge's test cases. Nothing is saved.
     /// Accessible by: Student, Teacher, SuperAdmin.
     /// </summary>
+    [EnableRateLimiting(RateLimitPolicies.CodeExecution)]
     [HttpPost("challenges/{challengeId:guid}/run")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

@@ -1,6 +1,7 @@
 ﻿#define DISABLE_CACHING_BEHAVIOUR // Only for local testing (Comment to Enable)
 
 using Static.Application.Backoffice.Moderation;
+using Static.Application.Common.Features;
 using Static.Application.Backoffice.Moderation.Commands;
 using System.Reflection;
 using FluentValidation;
@@ -52,6 +53,10 @@ public static class ConfigureServices
         services.AddCacheKeyGenerator();
 
         services.AddUserSyncService();
+
+        // Feature flags: the settings are cached across requests, the access check is per request.
+        services.AddSingleton<FeatureFlagCache>();
+        services.AddScoped<IFeatureAccess, FeatureAccess>();
 
         // Content moderation: one view over every feature's content, and the actions on it.
         services.AddScoped<ModerationSources>();

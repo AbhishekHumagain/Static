@@ -1,3 +1,7 @@
+using Static.API.Configurations;
+using Microsoft.AspNetCore.RateLimiting;
+using Static.Domain.Enums;
+using Static.API.Filter;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Static.API.Controllers.Helper;
@@ -17,6 +21,7 @@ namespace Static.API.Controllers.Enduser.Uml;
 /// </summary>
 [Authorize(AuthenticationSchemes = ServiceCollectionExtensions.KeycloakScheme)]
 [Route("api/uml")]
+[RequiresFeature(PlatformFeature.Uml)]
 public sealed class UmlController : ApiControllerBase
 {
     // ─────────────────────────────────────────────────────────────────────────
@@ -38,6 +43,7 @@ public sealed class UmlController : ApiControllerBase
     /// }
     /// </code>
     /// </remarks>
+    [EnableRateLimiting(RateLimitPolicies.Render)]
     [HttpPost("render")]
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK, "image/svg+xml")]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -178,6 +184,7 @@ public sealed class UmlController : ApiControllerBase
     /// Returns SVG identical to <c>POST /api/uml/render</c> but uses the stored content.
     /// Only the owner can render it.
     /// </summary>
+    [EnableRateLimiting(RateLimitPolicies.Render)]
     [HttpGet("diagrams/{id:guid}/render")]
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK, "image/svg+xml")]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

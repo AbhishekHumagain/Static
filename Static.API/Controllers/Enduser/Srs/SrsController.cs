@@ -1,3 +1,4 @@
+using Static.API.Filter;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Static.API.Controllers.Helper;
@@ -20,6 +21,7 @@ namespace Static.API.Controllers.Enduser.Srs;
 /// </summary>
 [Authorize(AuthenticationSchemes = ServiceCollectionExtensions.KeycloakScheme)]
 [Route("api/srs")]
+[RequiresFeature(PlatformFeature.Srs)]
 public sealed class SrsController : ApiControllerBase
 {
     // ─────────────────────────────────────────────────────────────────────────

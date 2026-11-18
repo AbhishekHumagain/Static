@@ -1,3 +1,5 @@
+using Static.Domain.Enums;
+using Static.Application.Common.Features;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Static.Application.Common.CurrentUserService;
@@ -47,6 +49,7 @@ internal sealed class GlobalSearchQueryHandler(
     IGenericRepository<UmlDiagram> umlRepo,
     IGenericRepository<WbsDocument> wbsRepo,
     IKeycloakAdminService keycloakAdmin,
+    IFeatureAccess features,
     ILogger<GlobalSearchQueryHandler> logger)
     : IQueryHandler<GlobalSearchQuery, SearchResultsDto>
 {
@@ -67,10 +70,16 @@ internal sealed class GlobalSearchQueryHandler(
 
         // One query at a time: the repositories share a single scoped DbContext.
         var hits = new List<SearchHitDto>();
-        hits.AddRange(await SearchLessonsAsync(term, limit, request.IncludeDrafts, cancellationToken));
-        hits.AddRange(await SearchSrsAsync(term, limit, userId, cancellationToken));
-        hits.AddRange(await SearchUmlAsync(term, limit, userId, cancellationToken));
-        hits.AddRange(await SearchWbsAsync(term, limit, userId, cancellationToken));
+        // A feature that is switched off for this user is not searched: every hit would
+        // lead to a page that refuses them.
+        if (await features.IsEnabledForCurrentUserAsync(PlatformFeature.Playground, cancellationToken))
+            hits.AddRange(await SearchLessonsAsync(term, limit, request.IncludeDrafts, cancellationToken));
+        if (await features.IsEnabledForCurrentUserAsync(PlatformFeature.Srs, cancellationToken))
+            hits.AddRange(await SearchSrsAsync(term, limit, userId, cancellationToken));
+        if (await features.IsEnabledForCurrentUserAsync(PlatformFeature.Uml, cancellationToken))
+            hits.AddRange(await SearchUmlAsync(term, limit, userId, cancellationToken));
+        if (await features.IsEnabledForCurrentUserAsync(PlatformFeature.Wbs, cancellationToken))
+            hits.AddRange(await SearchWbsAsync(term, limit, userId, cancellationToken));
         if (request.IncludeUsers)
             hits.AddRange(await SearchUsersAsync(term, limit, cancellationToken));
 
