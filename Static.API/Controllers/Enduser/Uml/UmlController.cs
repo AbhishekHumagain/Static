@@ -51,7 +51,7 @@ public sealed class UmlController : ApiControllerBase
     [ProducesResponseType(StatusCodes.Status502BadGateway)]
     public async Task<IActionResult> Render([FromBody] RenderRequest request, CancellationToken ct)
     {
-        var result = await Mediator.Send(new RenderUmlCommand(request.Content), ct);
+        var result = await Mediator.Send(new RenderUmlQuery(request.Content), ct);
         return result.Match<IActionResult>(
             svg   => Svg(svg),
             error => Problem(detail: error.Message, statusCode: (int)error.Code));

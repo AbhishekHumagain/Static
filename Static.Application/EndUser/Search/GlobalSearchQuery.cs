@@ -1,3 +1,4 @@
+using Static.Helper.Constants.EnumCollections;
 using Static.Domain.Enums;
 using Static.Application.Common.Features;
 using Microsoft.EntityFrameworkCore;
@@ -25,13 +26,14 @@ namespace Static.Application.EndUser.Search;
 /// </summary>
 /// <param name="Term">What to look for.</param>
 /// <param name="Limit">Most hits to return per kind.</param>
-/// <param name="IncludeDrafts">Also find unpublished lessons — for teachers and admins.</param>
-/// <param name="IncludeUsers">Also find user accounts — for a SuperAdmin.</param>
+/// <remarks>
+/// Teachers and administrators also find unpublished lessons, and an administrator finds
+/// user accounts. Both are decided in the handler from who is asking; they are not
+/// parameters, so no caller can ask for more than its role allows.
+/// </remarks>
 public sealed record GlobalSearchQuery(
     string? Term,
-    int Limit = GlobalSearchQuery.DefaultLimit,
-    bool IncludeDrafts = false,
-    bool IncludeUsers = false)
+    int Limit = GlobalSearchQuery.DefaultLimit)
     : IQuery<SearchResultsDto>
 {
     public const int DefaultLimit = 5;
@@ -68,19 +70,22 @@ internal sealed class GlobalSearchQueryHandler(
         var limit  = Math.Clamp(request.Limit, 1, GlobalSearchQuery.MaxLimit);
         var userId = currentUser.UserId;
 
+        var includeDrafts = currentUser.IsStaff;
+        var includeUsers  = currentUser.IsUserRole(StaticRole.SuperAdmin);
+
         // One query at a time: the repositories share a single scoped DbContext.
         var hits = new List<SearchHitDto>();
         // A feature that is switched off for this user is not searched: every hit would
         // lead to a page that refuses them.
         if (await features.IsEnabledForCurrentUserAsync(PlatformFeature.Playground, cancellationToken))
-            hits.AddRange(await SearchLessonsAsync(term, limit, request.IncludeDrafts, cancellationToken));
+            hits.AddRange(await SearchLessonsAsync(term, limit, includeDrafts, cancellationToken));
         if (await features.IsEnabledForCurrentUserAsync(PlatformFeature.Srs, cancellationToken))
             hits.AddRange(await SearchSrsAsync(term, limit, userId, cancellationToken));
         if (await features.IsEnabledForCurrentUserAsync(PlatformFeature.Uml, cancellationToken))
             hits.AddRange(await SearchUmlAsync(term, limit, userId, cancellationToken));
         if (await features.IsEnabledForCurrentUserAsync(PlatformFeature.Wbs, cancellationToken))
             hits.AddRange(await SearchWbsAsync(term, limit, userId, cancellationToken));
-        if (request.IncludeUsers)
+        if (includeUsers)
             hits.AddRange(await SearchUsersAsync(term, limit, cancellationToken));
 
         return Result<SearchResultsDto>.From(new SearchResultsDto(term, hits));

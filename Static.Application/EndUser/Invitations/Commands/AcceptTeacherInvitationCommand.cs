@@ -1,4 +1,5 @@
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
 using Static.Application.Backoffice.TeacherInvitations;
 using Static.Application.Common.Invitations;
 using Static.DateTimeProvider;
@@ -66,6 +67,19 @@ internal sealed class AcceptTeacherInvitationCommandHandler(
             i => i.TokenHash == hash, cancellationToken: cancellationToken);
 
         if (invitation is null || !invitation.IsRedeemable(now))
+            return TeacherInvitationErrors.InvalidToken;
+
+        // Claim the invitation before creating anything. Two requests with the same token
+        // could otherwise both pass the check above and each create a teacher account.
+        // The UPDATE takes the row lock; whichever request is second waits for the first
+        // to finish and then matches no row. It runs in this request's transaction, so
+        // any failure below hands the invitation back.
+        var claimed = await invitationRepo.GetAll()
+            .Where(i => i.Id == invitation.Id && i.Status == TeacherInvitationStatus.Pending)
+            .ExecuteUpdateAsync(
+                set => set.SetProperty(i => i.Status, TeacherInvitationStatus.Accepted), cancellationToken);
+
+        if (claimed == 0)
             return TeacherInvitationErrors.InvalidToken;
 
         var firstName = request.FirstName.Trim();

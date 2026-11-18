@@ -103,7 +103,7 @@ public sealed class PlaygroundController : ApiControllerBase
         CancellationToken ct)
     {
         var result = await Mediator.Send(
-            new GradeChallengeCommand(challengeId, request.Code, IncludeUnpublished: IsStaff), ct);
+            new GradeChallengeCommand(challengeId, request.Code), ct);
         return result.Match<IActionResult>(
             run   => Ok(run),
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
@@ -121,7 +121,7 @@ public sealed class PlaygroundController : ApiControllerBase
     public async Task<IActionResult> GetChallengeSolution(Guid challengeId, CancellationToken ct)
     {
         var result = await Mediator.Send(
-            new GetChallengeSolutionQuery(challengeId, IncludeUnpublished: IsStaff), ct);
+            new GetChallengeSolutionQuery(challengeId), ct);
         return result.Match<IActionResult>(
             solution => Ok(solution),
             error    => Problem(detail: error.Message, statusCode: (int)error.Code));
@@ -144,7 +144,7 @@ public sealed class PlaygroundController : ApiControllerBase
         CancellationToken ct)
     {
         var result = await Mediator.Send(
-            new AnswerQuizQuestionCommand(questionId, request.SelectedOptionIndex, IncludeUnpublished: IsStaff), ct);
+            new AnswerQuizQuestionCommand(questionId, request.SelectedOptionIndex), ct);
         return result.Match<IActionResult>(
             answer => Ok(answer),
             error  => Problem(detail: error.Message, statusCode: (int)error.Code));
@@ -181,7 +181,7 @@ public sealed class PlaygroundController : ApiControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> MarkStepVisited(Guid lessonId, LessonStep step, CancellationToken ct)
     {
-        var result = await Mediator.Send(new MarkStepVisitedCommand(lessonId, step, IncludeUnpublished: IsStaff), ct);
+        var result = await Mediator.Send(new MarkStepVisitedCommand(lessonId, step), ct);
         return result.Match<IActionResult>(
             ()    => NoContent(),
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
@@ -202,9 +202,6 @@ public sealed class PlaygroundController : ApiControllerBase
             ()    => NoContent(),
             error => Problem(detail: error.Message, statusCode: (int)error.Code));
     }
-
-    /// <summary>Teachers and administrators may preview and test draft (unpublished) lessons.</summary>
-    private bool IsStaff => User.IsInRole("Teacher") || User.IsInRole("SuperAdmin");
 }
 
 /// <summary>Code execution request payload.</summary>
