@@ -72,9 +72,13 @@ builder.Services.AddControllers(opt =>
 
 builder.Services.AddSwaggerService();
 
+// The database is the one dependency the API cannot serve anything without. (This used
+// to include a check on a gRPC service from the project template, which does not exist
+// here, so /health always reported unhealthy.)
 builder.Services.AddHealthChecks()
-       .AddDbContextCheck<StaticDbContext>("database")
-       .AddCheck<GrpcServiceHealthCheck>("gRPC");
+       .AddDbContextCheck<StaticDbContext>("database");
+
+builder.Services.AddOrionRateLimiting();
 
 builder.Services.AddApplicationServices();
 
@@ -124,13 +128,26 @@ app.UseStaticSerilogRequestLogging(builder.Configuration);
 
 app.UseStaticFiles();
 
-app.UseMigrationsEndPoint();
+// Applies pending migrations on an unauthenticated POST. A development convenience only;
+// deployments apply migrations at startup.
+if (app.Environment.IsDevelopment())
+{
+    app.UseMigrationsEndPoint();
+}
 
 app.UseCorsService();
 
 app.UseAuthService();
 
-app.UseSwaggerService(builder.Configuration);
+// After authentication, so the per-user limits can see who is asking.
+app.UseRateLimiter();
+
+// The API reference lists every endpoint and lets anyone try them. It is off in
+// production unless Swagger:Enabled is set (as an environment variable: Swagger__Enabled=true).
+if (!isProduction || builder.Configuration.GetValue<bool>("Swagger:Enabled"))
+{
+    app.UseSwaggerService(builder.Configuration);
+}
 
 if (!isProduction)
 {

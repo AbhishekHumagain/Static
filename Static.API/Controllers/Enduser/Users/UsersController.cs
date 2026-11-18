@@ -1,3 +1,5 @@
+using Static.API.Configurations;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 using Static.API.Controllers.Helper;
 using Static.Application.EndUser.Users.Commands;
@@ -22,6 +24,7 @@ public sealed class UsersController : ApiControllerBase
     /// Register a new student account.
     /// Assigns the "Student" realm role in Keycloak.
     /// </summary>
+    [EnableRateLimiting(RateLimitPolicies.Signup)]
     [HttpPost("students")]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
