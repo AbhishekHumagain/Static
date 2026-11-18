@@ -19,7 +19,11 @@ public class LoggingBehaviour<TRequest, TResponse>(
         var result = await next();
         if (!result.IsSuccess)
         {
-            logger.LogError("[Request Logging] Static failed handling {@RequestName} request for {@UserId} with {@Error} Error.", requestName, currentUserService.UserId, result.Error);
+            // A 4xx is the caller's mistake (not found, forbidden, invalid input) and happens
+            // all day; logging it as an error buries the failures that are actually ours.
+            var level = (int)result.Error.Code >= 500 ? LogLevel.Error : LogLevel.Warning;
+
+            logger.Log(level, "[Request Logging] Static failed handling {@RequestName} request for {@UserId} with {@Error} Error.", requestName, currentUserService.UserId, result.Error);
         }
 
         logger.LogInformation("[Request Logging] Static Handled {@RequestName} request for {@UserId}.", requestName, currentUserService.UserId);

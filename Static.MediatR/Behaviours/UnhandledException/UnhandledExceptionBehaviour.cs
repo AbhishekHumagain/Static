@@ -20,7 +20,9 @@ public class UnhandledExceptionBehaviour<TRequest, TResponse>(
         }
         catch (Exception ex)
         {
-            logger.LogError("[Unhandled Exception] {RequestName} for UserId: {UserId} - Error: {ErrorMessage}",
+            // The exception itself is passed, not just its message: without the type and
+            // stack trace a production failure cannot be traced to a line.
+            logger.LogError(ex, "[Unhandled Exception] {RequestName} for UserId: {UserId} - Error: {ErrorMessage}",
                 typeof(TRequest).Name,
                 currentUserService.UserId,
                 ex.Message);
