@@ -2,6 +2,7 @@
 
 using Static.Application.Backoffice.Moderation;
 using Static.Application.Common.Features;
+using Static.Application.Common.Notifications.Delivery;
 using Static.Application.Backoffice.Moderation.Commands;
 using System.Reflection;
 using FluentValidation;
@@ -41,6 +42,8 @@ public static class ConfigureServices
 #if !(DEBUG && DISABLE_CACHING_BEHAVIOUR)
             cfg.AddOpenBehavior(typeof(CachingBehaviour<,>));
 #endif
+            // Outside the unit of work, so it runs once the transaction is settled.
+            cfg.AddOpenBehavior(typeof(DeferredNotificationBehaviour<,>));
             cfg.AddOpenBehavior(typeof(UnitOfWorkBehavior<,>));
         });
 

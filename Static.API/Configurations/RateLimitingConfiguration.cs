@@ -1,9 +1,8 @@
-using System.Net;
-using System.Net.Sockets;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Static.Infrastructure.Common;
 
 namespace Static.API.Configurations;
 
@@ -80,44 +79,6 @@ public static class RateLimitingConfiguration
             ? $"user:{userId}"
             : ClientAddress(http);
 
-    /// <summary>
-    /// The address of the browser, not of the proxy in front of the API.
-    /// <para>
-    /// The API sits behind one or two reverse proxies, each of which appends the address it
-    /// received the request from to <c>X-Forwarded-For</c>. Reading from the right and
-    /// skipping private addresses (the proxies themselves, on the container network)
-    /// finds the address the outermost proxy saw. Anything a client puts in the header
-    /// itself ends up to the left of that and is never reached, so it cannot be used to
-    /// dodge the limit or to exhaust someone else's.
-    /// </para>
-    /// </summary>
-    private static string ClientAddress(HttpContext http)
-    {
-        var forwarded = http.Request.Headers["X-Forwarded-For"].ToString();
-
-        foreach (var entry in forwarded.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Reverse())
-        {
-            if (IPAddress.TryParse(entry, out var address) && !IsPrivate(address))
-                return $"ip:{address}";
-        }
-
-        return $"ip:{http.Connection.RemoteIpAddress}";
-    }
-
-    private static bool IsPrivate(IPAddress address)
-    {
-        if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
-        if (IPAddress.IsLoopback(address)) return true;
-
-        if (address.AddressFamily == AddressFamily.InterNetwork)
-        {
-            var b = address.GetAddressBytes();
-            return b[0] == 10
-                || (b[0] == 172 && b[1] >= 16 && b[1] <= 31)
-                || (b[0] == 192 && b[1] == 168)
-                || (b[0] == 169 && b[1] == 254);
-        }
-
-        return address.IsIPv6LinkLocal || address.IsIPv6SiteLocal || address.IsIPv6UniqueLocal;
-    }
+    /// <summary>The address of the browser, not of the proxy in front of the API.</summary>
+    private static string ClientAddress(HttpContext http) => $"ip:{ClientAddressResolver.Resolve(http)}";
 }

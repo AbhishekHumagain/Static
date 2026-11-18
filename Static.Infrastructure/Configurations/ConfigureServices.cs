@@ -143,14 +143,16 @@ public static class ConfigureServices
         {
             // Singleton: the Kafka producer is thread-safe and owns connection pooling
             // and batching, so one instance serves the whole process.
-            services.AddSingleton<INotificationPublisher, KafkaNotificationPublisher>();
+            services.AddKeyedSingleton<INotificationPublisher, KafkaNotificationPublisher>(
+                NotificationServiceExtensions.TransportKey);
             services.AddHostedService<KafkaNotificationConsumer>();
         }
         else
         {
             services.AddSingleton<InProcessNotificationPublisher>();
-            services.AddSingleton<INotificationPublisher>(sp =>
-                sp.GetRequiredService<InProcessNotificationPublisher>());
+            services.AddKeyedSingleton<INotificationPublisher>(
+                NotificationServiceExtensions.TransportKey,
+                (sp, _) => sp.GetRequiredService<InProcessNotificationPublisher>());
             services.AddHostedService<InProcessNotificationWorker>();
         }
 

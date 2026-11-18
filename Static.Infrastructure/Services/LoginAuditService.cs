@@ -1,3 +1,4 @@
+using Static.Infrastructure.Common;
 using Static.Application.Common.Interfaces;
 using Static.Domain.Entities;
 using Static.Domain.Enums;
@@ -26,13 +27,23 @@ public class LoginAuditService : ILoginAuditService
         {
             Id = Guid.NewGuid(),
             UserId = userId,
-            UserNameOrEmailAddress = usernameOrEmail,
-            ClientIpAddress = context?.Connection.RemoteIpAddress?.ToString() ?? "Unknown",
-            BrowserInfo = context?.Request.Headers["User-Agent"].ToString() ?? "Unknown",
+            // Both are whatever the caller sent, so they are cut to the column's length:
+            // an over-long value must not turn a sign-in into a database error.
+            UserNameOrEmailAddress = Truncate(usernameOrEmail, UserLoginAttempt.MaxUserNameOrEmailAddressLength),
+            // The browser's address, not the reverse proxy's.
+            ClientIpAddress = Truncate(
+                context is null ? "Unknown" : ClientAddressResolver.Resolve(context),
+                UserLoginAttempt.MaxClientIpAddressLength),
+            BrowserInfo = Truncate(
+                context?.Request.Headers["User-Agent"].ToString() ?? "Unknown",
+                UserLoginAttempt.MaxBrowserInfoLength),
             Result = result,
             CreationTime = DateTime.UtcNow
         };
 
         await _loginAttemptRepository.InsertAsync(attempt);
     }
+
+    private static string Truncate(string value, int length) =>
+        value.Length <= length ? value : value[..length];
 }
